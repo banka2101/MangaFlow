@@ -156,23 +156,38 @@ def request(o, body=None):
     except OSError:
         raise ValueError('网络或证书错误 · Network / TLS') from None
 
-def list_models(o):
+def model_listing(o):
     d = request(o)
-    rows = d.get('models') if protocol(o)=='gemini' else d.get('data')
+    gemini = protocol(o)=='gemini'
+    rows = d.get('models') if gemini else d.get('data')
+    if gemini and not isinstance(rows,list):
+        rows = d.get('data')
     if not isinstance(rows,list):
         raise ValueError('列表不可用，请手填 · Enter a model manually')
     ids = set()
     for row in rows:
         if not isinstance(row,dict):
             continue
-        if protocol(o)=='gemini':
-            if 'generateContent' not in row.get('supportedGenerationMethods',['generateContent']):
+        if gemini:
+            # Some relays send null for every capability. Only filter explicit exclusions.
+            methods = row.get('supportedGenerationMethods')
+            if isinstance(methods,str):
+                methods = [methods]
+            if isinstance(methods,list) and methods and 'generateContent' not in methods:
                 continue
-            name = str(row.get('name','')).removeprefix('models/')
+            name = row.get('name') or row.get('id')
+            if isinstance(name,str):
+                name = name.removeprefix('models/')
         else:
             name = row.get('id')
+        if isinstance(name,str):
+            name = name.strip()
         if isinstance(name,str) and 0<len(name)<=200 and name.isprintable():
             ids.add(name)
     if not ids:
         raise ValueError('无可用列表，请手填 · Enter a model manually')
-    return sorted(ids)[:1000]
+    partial = bool(d.get('nextPageToken') or d.get('has_more') or len(ids)>1000)
+    return dict(models=sorted(ids)[:1000],partial=partial)
+
+def list_models(o):
+    return model_listing(o)['models']

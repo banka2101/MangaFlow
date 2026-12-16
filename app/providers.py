@@ -1,6 +1,6 @@
 import json,re
 from pathlib import Path
-from transport import NoRedirect, protocol, request, list_models
+from transport import NoRedirect, protocol, request, model_listing
 from adapters import extract
 
 def make_prompt(groups,o):
@@ -46,7 +46,7 @@ def diagnostic(o):
     import time
     start = time.monotonic()
     if o['action']=='listModels':
-        return dict(models=list_models(o))
+        return model_listing(o)
     sample = dict(o,target='Simplified Chinese',note='',system='Translate Japanese into Simplified Chinese.',instruction='')
     system,raw = make_prompt([{'text':'おはようございます'},{'text':'ありがとうございます'}],sample)
     lines = unpack(generate(system,raw,sample),2)

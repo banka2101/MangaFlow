@@ -231,8 +231,13 @@ details[open] summary:after{content:"−"}
 #apiResult[data-state="ok"]{color:light-dark(#146340,#92dfbc)}
 #modelPicker{padding:10px;background:var(--bg);border-radius:19px;margin-top:10px}
 #modelPicker input{width:100%}
-#modelItems{max-height:178px;overflow:auto;display:grid;gap:3px;margin-top:6px}
-#modelItems button{justify-content:flex-start;overflow-wrap:anywhere;text-align:left;white-space:normal;min-height:36px;border-radius:12px;font-size:13px}
+#modelItems{max-height:210px;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin-top:7px;overscroll-behavior:contain}
+#modelItems button{width:100%;min-width:0;justify-content:space-between;gap:12px;padding:10px 14px;text-align:left;min-height:44px;border-radius:14px;font-size:14px;font-weight:500;color:var(--text);background:var(--card)}
+#modelItems button span{min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.45}
+#modelItems button:hover,#modelItems button:focus-visible{background:var(--line);outline-offset:-3px}
+#modelItems button.chosen{color:var(--p);background:var(--accent);font-weight:650}
+#modelItems button.chosen::after{content:"";width:12px;height:6px;flex:none;border:solid currentColor;border-width:0 0 2px 2px;transform:translateY(-2px) rotate(-45deg)}
+#modelItems p{text-align:center;padding:10px}
 #advancedAPI{border-radius:18px;padding:12px 15px;border:1px solid var(--line);margin:10px 0}
 #advancedAPI summary{font-size:14px;font-weight:600;cursor:pointer}
 #advancedAPI label{margin-top:10px}

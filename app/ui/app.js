@@ -18,7 +18,8 @@ Object.assign(words,{
  fetchModels:['获取模型','List models'],probe:['测试连接','Test connection'],
  apiWait:['正在请求服务商…','Waiting for provider…'],
  apiOK:['连接正常 · 两条中文译文与编号均通过检查','Connected · Both Chinese lines and IDs passed'],
- chooseModel:['选择模型 · 返回列表可能不完整','Select a model · Results may be partial'],
+ chooseModel:['选择模型','Select a model'],noMatch:['没有匹配的模型，试试其他关键词','No matching models. Try another search.'],
+ partialModels:['仅显示部分结果，可手填模型 ID','Partial results · You can enter a model ID manually'],
  searchModel:['搜索模型 ID','Search model IDs'],
  probeHint:['测试会发送两句示例日文，可能计费。不会发送你的图片或自定义提示词。','Test sends two sample lines and may incur charges. No images or personal prompts are sent.'],
  apiStream:['流式接收 SSE','Stream via SSE'],advancedAPI:['高级设置','Advanced'],
@@ -106,20 +107,28 @@ function queryProvider(action){
 function renderModels(){
  const list=$('modelItems'),query=$('modelSearch').value.trim().toLowerCase()
  list.replaceChildren()
- for(const name of modelChoices.filter(name=>name.toLowerCase().includes(query))){
-  const b=add(list,'button',name===$('model').value?'chosen':'',name)
+ const matches=modelChoices.filter(name=>name.toLowerCase().includes(query))
+ apiStatus(t('chooseModel')+' · '+(query?matches.length+' / ':'')+modelChoices.length+(list.dataset.partial==='1'?' · '+t('partialModels'):''),'ok')
+ if(!matches.length)add(list,'p','',t('noMatch'))
+ for(const name of matches){
+  const active=name===$('model').value.trim()
+  const b=add(list,'button',active?'chosen':'')
+  b.type='button';b.title=name;b.setAttribute('aria-pressed',String(active))
+  add(b,'span','',name)
   b.onclick=()=>{
    $('model').value=name;storeProfile();loadInstruction();resetAPI();refresh()
+   $('model').focus()
   }
  }
+ list.scrollTop=0
 }
 function handleDiagnostic(d){
  if(!probing||d.token!==apiToken)return
  probing=false;apiView()
  if(d.error)return apiStatus(d.error,'bad')
  if(d.models){
+  $('modelItems').dataset.partial=d.partial?'1':'0'
   modelChoices=d.models;$('modelSearch').value='';$('modelPicker').hidden=false;renderModels()
-  apiStatus(t('chooseModel')+' · '+modelChoices.length,'ok')
  }else apiStatus(t('apiOK')+' · '+(d.ms/1000).toFixed(1)+' s','ok')
 }
 $('stopProbe').onclick=resetAPI

@@ -54,6 +54,19 @@ class ServiceTests(unittest.TestCase):
         with patch('transport.request',return_value={'data':[{'id':'b'},{'id':'a'},{'id':'a'}]}):
             self.assertEqual(list_models(opts()),['a','b'])
 
+    def test_relay_null_capabilities(self):
+        data={'models':[{'name':'gemini-demo','supportedGenerationMethods':None},
+                        {'name':'models/other','supportedGenerationMethods':[]},
+                        {'name':None},{'name':'  '},{'name':3},
+                        {'name':'models/gemini-demo'},
+                        {'name':'embed','supportedGenerationMethods':['embedContent']}],
+              'nextPageToken':''}
+        o=opts('gemini',action='listModels')
+        with patch('transport.request',return_value=data):
+            self.assertEqual(diagnostic(o),dict(models=['gemini-demo','other'],partial=False))
+        with patch('transport.request',return_value={'data':[{'id':'alias'}],'nextPageToken':'page2'}):
+            self.assertEqual(diagnostic(o),dict(models=['alias'],partial=True))
+
     def test_stream(self):
         for protocol,frames in [
             ('chat',[{'choices':[{'delta':{'content':'A'}}]},{'choices':[{'delta':{'content':'B'},'finish_reason':'stop'}]}]),
