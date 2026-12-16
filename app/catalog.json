@@ -1,0 +1,262 @@
+{
+  "q35": {
+    "name": "Qwen3.5 · 4B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "Qwen3.5-4B-Q4_K_M.gguf",
+        "size": 2740937888,
+        "hash": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+        "url": "https://www.modelscope.cn/models/unsloth/Qwen3.5-4B-GGUF/resolve/master/Qwen3.5-4B-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "gem4": {
+    "name": "Gemma 4 · E4B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+        "size": 4977171584,
+        "hash": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+        "url": "https://www.modelscope.cn/models/unsloth/gemma-4-E4B-it-GGUF/resolve/master/gemma-4-E4B-it-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "gem2": {
+    "name": "Gemma 4 · E2B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "gemma-4-E2B-it-Q4_K_M.gguf",
+        "size": 3106738272,
+        "hash": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+        "url": "https://www.modelscope.cn/models/unsloth/gemma-4-E2B-it-GGUF/resolve/master/gemma-4-E2B-it-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "distill": {
+    "name": "DeepSeek R1 · Distill Qwen 7B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf",
+        "size": 4683073248,
+        "hash": "78272d8d32084548bd450394a560eb2d70de8232ab96a725769b1f9171235c1c",
+        "url": "https://www.modelscope.cn/models/unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF/resolve/master/DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "q359": {
+    "name": "Qwen3.5 · 9B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "Qwen3.5-9B-Q4_K_M.gguf",
+        "size": 5680522464,
+        "hash": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+        "url": "https://www.modelscope.cn/models/unsloth/Qwen3.5-9B-GGUF/resolve/master/Qwen3.5-9B-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "q352": {
+    "name": "Qwen3.5 · 2B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "Qwen3.5-2B-Q4_K_M.gguf",
+        "size": 1280835840,
+        "hash": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+        "url": "https://www.modelscope.cn/models/unsloth/Qwen3.5-2B-GGUF/resolve/master/Qwen3.5-2B-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "q4": {
+    "name": "Qwen4 · 35B-A3B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+        "size": 10948032,
+        "hash": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+        "url": "https://www.modelscope.cn/models/ggml-org/Qwen4-35B-A3B-GGUF/resolve/master/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+      },
+      {
+        "file": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+        "size": 27989660224,
+        "hash": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+        "url": "https://www.modelscope.cn/models/ggml-org/Qwen4-35B-A3B-GGUF/resolve/master/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"
+      },
+      {
+        "file": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+        "size": 4897230240,
+        "hash": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
+        "url": "https://www.modelscope.cn/models/ggml-org/Qwen4-35B-A3B-GGUF/resolve/master/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+      }
+    ]
+  },
+  "q3": {
+    "name": "Qwen3 · 8B",
+    "kind": "llm",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "Qwen3-8B-Q4_K_M.gguf",
+        "size": 5027783488,
+        "hash": "d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785",
+        "url": "https://www.modelscope.cn/models/Qwen/Qwen3-8B-GGUF/resolve/master/Qwen3-8B-Q4_K_M.gguf"
+      }
+    ]
+  },
+  "det-medium": {
+    "name": "v6 Medium",
+    "kind": "ocrparts",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "PP-OCRv6_det_medium.onnx",
+        "size": 62119454,
+        "hash": "92078b7355007ccfffcd4c8cd441a3afd4538904d06881b29a155e1e679907c2",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_medium.onnx"
+      }
+    ]
+  },
+  "det-small": {
+    "name": "v6 Small",
+    "kind": "ocrparts",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "PP-OCRv6_det_small.onnx",
+        "size": 9929594,
+        "hash": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx"
+      }
+    ]
+  },
+  "det-tiny": {
+    "name": "v6 Tiny",
+    "kind": "ocrparts",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "PP-OCRv6_det_tiny.onnx",
+        "size": 1829618,
+        "hash": "f42c0fbd294d95eac1a550e131b277dac97462c8025fa4b6c3cec1b7894bd3d5",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/det/PP-OCRv6_det_tiny.onnx"
+      }
+    ]
+  },
+  "rec-medium": {
+    "name": "v6 Medium",
+    "kind": "ocrparts",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "PP-OCRv6_rec_medium.onnx",
+        "size": 76629984,
+        "hash": "eef444829dbbe18d7fea59a3f6eb75647518d2b3a9568d27c92e42940204894b",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_medium.onnx"
+      }
+    ]
+  },
+  "rec-small": {
+    "name": "v6 Small",
+    "kind": "ocrparts",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "PP-OCRv6_rec_small.onnx",
+        "size": 21234383,
+        "hash": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx"
+      }
+    ]
+  },
+  "ocr": {
+    "name": "PP-OCRv5 · Mobile",
+    "kind": "vision",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "det.onnx",
+        "size": 4819576,
+        "hash": "4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx"
+      },
+      {
+        "file": "rec.onnx",
+        "size": 16631306,
+        "hash": "5825fc7ebf84ae7a412be049820b4d86d77620f204a041697b0494669b1742c5",
+        "url": "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile.onnx"
+      }
+    ]
+  },
+  "ctd": {
+    "name": "Comic Text Detector · CTD",
+    "kind": "vision",
+    "source": "ModelScope",
+    "assets": [{
+      "file": "ctd.onnx",
+      "size": 94669756,
+      "hash": "1a86ace74961413cbd650002e7bb4dcec4980ffa21b2f19b86933372071d718f",
+      "url": "https://www.modelscope.cn/models/hgmzhn/manga-translator-ui/resolve/master/comictextdetector.pt.onnx",
+      "alt": "https://github.com/zyddnys/manga-image-translator/releases/download/beta-0.3/comictextdetector.pt.onnx"
+    }]
+  },
+  "lama": {
+    "name": "Manga-LaMa · Large",
+    "kind": "vision",
+    "source": "ModelScope",
+    "assets": [
+      {
+        "file": "lamalarge.onnx",
+        "size": 207482655,
+        "hash": "107c8306ac1d27c83638d6535846986542dfe2707f1498b1ac9be25b4a963864",
+        "url": "https://www.modelscope.cn/models/hgmzhn/manga-translator-ui/resolve/master/lama_large_512px_inpainting.onnx"
+      }
+    ]
+  },
+  "vulkan": {
+    "name": "Vulkan",
+    "kind": "backend",
+    "source": "GitHub",
+    "assets": [
+      {
+        "file": "llama-b13304-bin-win-vulkan-x64.zip",
+        "size": 30533185,
+        "hash": "d1921e88a33f0d43b6a81cfd2703cecb46fa418c3a126834a6bcf7314f21f1ef",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-win-vulkan-x64.zip",
+        "alt": "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/882551600"
+      }
+    ]
+  },
+  "cuda": {
+    "name": "CUDA 12.4",
+    "kind": "backend",
+    "source": "GitHub",
+    "assets": [
+      {
+        "file": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+        "size": 391443627,
+        "hash": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13304/cudart-llama-bin-win-cuda-12.4-x64.zip",
+        "alt": "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/882541198"
+      },
+      {
+        "file": "llama-b13304-bin-win-cuda-12.4-x64.zip",
+        "size": 387271575,
+        "hash": "5d35bc5d631b88859768ae503b15653533b0c1d65236a76dd5cfe05e9b150ef0",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-win-cuda-12.4-x64.zip",
+        "alt": "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/882547762"
+      }
+    ]
+  }
+}

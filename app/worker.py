@@ -1,0 +1,118 @@
+import sys,os,json,urllib.request as http,urllib.parse as url,hashlib,subprocess,time,uuid,shutil,base64
+from pathlib import Path
+sys.stdout.reconfigure(encoding='utf-8')
+sys.stdin.reconfigure(encoding='utf-8')
+def emit(kind,**values):
+    print(json.dumps(dict(kind=kind,**values),ensure_ascii=False),flush=True)
+import offline
+from providers import post,generate,make_prompt,unpack
+from paddle_cloud import recognize
+def translate(groups,o):
+    system,raw=make_prompt(groups,o)
+    if o['engine']=='local':
+        answer=offline.complete(system,raw,o,emit)
+    else:
+        answer=generate(system,raw,o)
+    return unpack(answer,len(groups))
+def run(o):
+    if o['action'] in ('download','delete'):
+        offline.manage(o,emit);emit('installed',**offline.inspect());return
+    import restoration,lettering
+    if not lettering.select(o.get('letterFont')):emit('fontFallback')
+    mode=o.get('repairDevice','auto')
+    gpu=restoration.device(mode)
+    if gpu:
+        sys.path.insert(0,str(Path('dml').resolve()))
+        try:import onnxruntime
+        except (ImportError,OSError):
+            sys.path.pop(0)
+            gpu=None
+    from layout import open_image,detect,read,group,erase,render,np
+    paths=list(map(Path,o['files']))
+    out=Path('output')/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:5])
+    out.mkdir(parents=True)
+    failures=[];done=[]
+    total=len(paths)
+    # Don't keep the DirectML session in VRAM while loading a GGUF per page.
+    # Keep only text/coordinates in memory and reopen each unchanged source.
+    split=total>1 and gpu and o.get('engine')=='local' and o.get('backend')!='cpu'
+    pending={}
+    def stamp(path):
+        stat=path.stat()
+        return stat.st_size,stat.st_mtime_ns
+    def stage(code):
+        offset={'ocr':.06,'translate':.32,'erase':.55,'layout':.92}[code]
+        if split:
+            progress=(.75+.25*(index+(offset-.55)/.45)/total if code in ('erase','layout')
+                      else .75*(index+offset/.55)/total)
+        else:progress=(index+offset)/total
+        emit('stage',index=index,total=total,step=code,file=path.name,progress=progress)
+    def translate_page(path):
+        stage('ocr')
+        im=open_image(path);arr=np.array(im)
+        if o['ocr']=='paddle':
+            lines=recognize(im,o['paddle'],o['method'])
+        elif o['ocr']=='local':
+            lines=read(arr,detect(arr,o.get('det','small')),o.get('rec','small'))
+        else:raise ValueError('Unknown OCR provider')
+        groups=group(lines)
+        if not groups:raise ValueError('No text detected')
+        stage('translate')
+        return arr,groups,translate(groups,o)
+    import masking
+    enhanced=o.get('maskMode','auto')!='basic' and offline.available('ctd')
+    def finish_page(arr,groups,values):
+        nonlocal gpu,enhanced
+        stage('erase')
+        score=None
+        if enhanced:
+            try:score=masking.glyphs(arr)
+            except Exception:
+                emit('maskFallback')
+                enhanced=False
+        prepared=masking.build(arr,groups,score)
+        del score
+        def repair_status():
+            emit('repairing',name='DirectML · '+gpu['name'] if gpu else 'CPU',
+                 fallback=not gpu and mode!='cpu' and (mode!='auto' or bool(restoration.adapters())),
+                 current=index+1,total=total)
+        repair_status()
+        if gpu:
+            try:clean=erase(arr,groups,gpu['id'],prepared)
+            except Exception:
+                restoration.session.cache_clear()
+                gpu=None
+                repair_status()
+        if not gpu:clean=erase(arr,groups,prepared=prepared)
+        stage('layout')
+        filename=out/('%04d_'%(index+1)+path.stem[:90]+'.png')
+        render(clean,groups,values).save(filename)
+        done.append(str(filename.resolve()))
+    def fail(e):
+        msg=str(e)[:220]
+        for k in ('key','paddle'):
+            if o.get(k):msg=msg.replace(o[k],'***')
+        failures.append(path.name+' · '+msg)
+    if split:
+        for index,path in enumerate(paths):
+            try:
+                source=stamp(path)
+                pending[index]=(source,*translate_page(path)[1:])
+            except Exception as e:fail(e)
+    for index,path in enumerate(paths):
+        try:
+            if not split:finish_page(*translate_page(path))
+            elif index in pending:
+                source,groups,values=pending.pop(index)
+                if source!=stamp(path):raise ValueError('原图已更改 · Source changed during translation')
+                finish_page(np.array(open_image(path)),groups,values)
+        except Exception as e:fail(e)
+        fraction=(index+1)/total
+        emit('count',current=index+1,total=total,errors=len(failures),progress=.75+.25*fraction if split else fraction)
+    if failures:(out/'errors.txt').write_text('\n'.join(failures),encoding='utf8')
+    emit('done',folder=str(out.resolve()),image=done[0] if len(paths)==1 and done else '',success=len(done),total=len(paths),error=failures[0] if failures else '')
+if __name__=='__main__':
+    try:
+        if '--inventory' in sys.argv:emit('inventory',**offline.inspect())
+        else:run(json.loads(sys.stdin.readline()))
+    except Exception as ex:emit('error',message=str(ex)[:240])

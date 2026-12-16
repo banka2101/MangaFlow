@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' data:;style-src 'self' 'unsafe-inline';connect-src 'none'"><title>MangaFlow</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="wallpaper"></div>
+<header><div class="brand"><svg viewBox="0 0 44 44" width="38"><rect width="44" height="44" rx="15" fill="var(--p)"/><path fill="var(--on)" d="M7 12l13 4v20L7 32zm16 4 13-4v20l-13 4z"/><path d="M33 1q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" fill="#ffda82"/></svg>MangaFlow</div>
+<div class="grow"></div><button id="fresh" data-icon="plus" data-t="newChat"></button><button id="options" data-icon="settings" data-title="settings"></button></header>
+<main id="main">
+<section id="chat" aria-live="polite"></section>
+<section id="compose"><div id="attachment" hidden><img id="thumb"><div class="grow"><strong id="filename"></strong><small id="filecount"></small></div><button id="inspect" data-t="inspect"></button><button id="remove" data-icon="x" data-title="remove"></button></div>
+<textarea rows="1" id="note" maxlength="500"></textarea>
+<div class="row"><button id="pick" data-icon="image" data-t="image"></button><button id="folder" data-icon="folder" data-t="folder"></button><div class="grow"></div><select id="target" aria-label="Translation language"><option value="Simplified Chinese">简体中文</option><option value="Traditional Chinese">繁體中文</option><option value="English">English</option></select><button id="go" class="primary" data-icon="arrow" data-title="send"></button></div></section>
+<div id="foot"><button id="engine" data-icon="spark"></button><button id="outputs" data-icon="folder" data-t="outputs"></button></div>
+</main>
+<div id="dropzone" data-t="drop"></div><div id="toast" role="alert"></div>
+<dialog id="settings"><div class="row"><h2 data-t="settings"></h2><div class="grow"></div><button id="close" data-icon="x" data-title="close"></button></div>
+<nav id="tabs"><button data-tab="api" data-t="engines"></button><button data-tab="prompts" data-t="style"></button><button data-tab="appearance" data-t="look"></button><button data-tab="offlinePanel" data-t="models"></button><button data-tab="about" data-t="updates"></button></nav>
+<div class="scroll"><section id="appearance" hidden>
+<h3 data-t="look"></h3>
+<label><span data-t="language"></span><select id="lang"><option value="zh">简体中文</option><option value="en">English</option></select></label>
+<label><span data-t="theme"></span><select id="theme"><option value="auto" data-t="auto"></option><option value="light" data-t="light"></option><option value="dark" data-t="dark"></option></select></label>
+<div class="row"><button id="wall" data-icon="image" data-t="wall"></button><button id="reset" data-t="reset"></button></div>
+<label><span data-t="monet"></span><input type="checkbox" id="monet"></label>
+<div class="compute" id="lettering">
+<div class="row"><h3 class="grow" data-t="letterTitle"></h3><button id="fontReset" data-t="fontReset"></button></div>
+<button id="fontButton" class="choice" aria-haspopup="listbox"></button>
+<div id="fontPreview"><span>今天也一起看漫画吧！</span><small>MangaFlow  ·  Aa 123</small></div>
+<p id="fontHint"></p>
+</div>
+<div id="fontMenu" class="popup" popover="auto"><input id="fontQuery" type="search" autocomplete="off"><div id="fontList" role="listbox"></div></div>
+</section><section id="api"><h3 data-t="translate"></h3>
+<label><span data-t="engineName"></span><select id="provider"><option value="deep">DeepSeek</option><option value="zai">Z.ai</option><option value="kimi">Kimi</option><option value="ark" data-t="ark"></option><option value="bailian" data-t="bailian"></option><option value="minimax">MiniMax</option><option value="step" data-t="step"></option><option value="chat">OpenAI · Chat Completions</option><option value="responses">OpenAI · Responses</option><option value="anthropic">Anthropic · Messages</option><option value="gemini">Gemini · Native</option><option value="local" data-t="offline"></option></select></label>
+<label id="localRow"><span data-t="model"></span><select id="localModel"><option value="q35">Qwen3.5 · 4B</option></select></label>
+<div id="customBox" hidden>
+<label><span data-t="ggufFile"></span><select id="ggufFile"></select></label>
+<label><span data-t="template"></span><select id="ggufTemplate"><option value="auto" data-t="autoGPU"></option><option value="native" data-t="native"></option><option value="chatml">ChatML</option><option value="q35">Qwen3 / 3.5</option><option value="q4">Qwen4</option><option value="gem2">Gemma 4</option><option value="distill">DeepSeek R1 Distill</option></select></label>
+<p data-t="ggufHelp"></p><div class="row"><button id="ggufFolder" data-icon="folder" data-t="modelsDir"></button><button id="scanModels" data-t="rescan"></button></div></div>
+<div id="deep">
+<label><span data-t="model"></span><input id="model" spellcheck="false"></label>
+<label class="stack"><span data-t="endpoint"></span><input id="endpoint" type="url" autocomplete="off" spellcheck="false"></label>
+<p id="tip"></p>
+<div class="secret row"><label for="key">API Key</label><div class="keybox"><input id="key" autocomplete="off" type="text" spellcheck="false"><button id="eyekey" data-icon="eye" data-title="hide"></button></div><button id="forget" data-t="forget"></button></div>
+</div><details id="instructions"><summary data-t="instructions"></summary><p id="scope"></p><textarea id="instruction" rows="4" maxlength="30000" aria-describedby="instructionCount"></textarea><output class="counter" id="instructionCount" for="instruction"></output></details><div class="row" id="ocrHead"><h3 data-t="recognition" class="grow"></h3><button id="getKey" data-t="getKey"></button></div>
+<label>OCR<select id="ocr"><option value="local" data-t="localOCR"></option><option value="paddle" data-t="baiduOCR"></option></select></label>
+<div id="ocrParts"><label><span data-t="detector"></span><select id="det"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="tiny">v6 Tiny · Lite</option><option value="v5">v5 Mobile</option></select></label>
+<label><span data-t="reader"></span><select id="rec"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="v5">v5 Mobile</option></select></label>
+<div class="row"><p id="ocrInfo" class="grow"></p><button id="manageOCR" data-t="manage"></button></div></div>
+<div id="bd"><div class="row"><button id="cloud6"><span>PP-OCRv6</span></button><button id="cloud5"><span>PP-OCRv5</span></button></div><label><span data-t="method"></span><input id="method" value="PP-OCRv6" spellcheck="false"></label><p data-t="methodHelp"></p><div class="secret row"><label for="baidu">Access Token</label><div class="keybox"><input id="baidu" autocomplete="off" type="text" spellcheck="false"><button id="eyebaidu" data-icon="eye" data-title="hide"></button></div><button id="forgetB" data-t="forget"></button></div></div>
+<p id="privacy"></p><p id="warning" role="alert"></p></section>
+<section id="prompts" hidden><h3 data-t="system"></h3><p data-t="systemHelp"></p><textarea id="system" maxlength="30000" rows="11" aria-describedby="systemCount"></textarea><div class="row"><button id="resetPrompt" data-t="reset"></button><output id="systemCount" class="counter" for="system"></output></div><p data-t="promptHint"></p></section>
+<section id="offlinePanel" hidden>
+<div id="required" aria-live="polite"></div>
+<div class="compute"><h3 data-t="repairTitle"></h3>
+<label class="stack"><select id="repairDevice" aria-label="Manga-LaMa"><option value="auto" data-t="repairAuto"></option><option value="cpu">CPU</option></select></label>
+<p id="repairHelp"></p>
+<label class="stack"><span data-t="maskTitle"></span><select id="maskMode"><option value="auto" data-t="maskAuto"></option><option value="basic" data-t="maskBasic"></option></select></label>
+<p id="maskInfo"></p></div>
+<div class="row"><div class="grow"><h3 data-t="accel"></h3></div><button id="models" data-t="modelsDir" data-icon="folder"></button></div>
+<label><span data-t="backend"></span><select id="backend"><option value="auto" data-t="autoGPU"></option><option value="cuda">CUDA</option><option value="vulkan">Vulkan</option><option value="cpu">CPU</option></select></label>
+<p id="devices"></p><div id="library"></div><p data-t="portable"></p></section>
+<section id="about" hidden>
+<div class="compute"><h3>MangaFlow <span id="version"></span></h3><p data-t="updateHelp"></p></div>
+<label class="stack"><span data-t="githubRepo"></span><input id="repo" maxlength="160" placeholder="owner/repo" spellcheck="false" autocomplete="off"></label>
+<label><span data-t="onLaunch"></span><input type="checkbox" id="autoCheck"></label>
+<div class="row"><button id="checkUpdate" data-t="checkNow"></button><button id="showRelease" hidden data-t="releasePage"></button></div>
+<p id="updateStatus" role="status"></p></section></div>
+<button id="save" class="primary" data-t="save"></button></dialog>
+<dialog id="queue"><div class="row"><h2 id="queueTitle"></h2><div class="grow"></div><button id="closeQ" data-icon="x" data-title="close"></button></div><div id="list" class="scroll"></div><button id="addMore" class="primary" data-t="more"></button></dialog>
+<div id="context" class="popup" popover="auto"></div><script src="app.js"></script></body></html>
