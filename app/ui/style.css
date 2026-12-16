@@ -220,3 +220,20 @@ details[open] summary:after{content:"−"}
 #fontList{height:min(265px,36vh);overflow-y:auto;scrollbar-width:thin;margin-top:8px;overscroll-behavior:contain}
 #fontList button{overflow-wrap:anywhere}
 #fontList p{text-align:center;padding:12px}
+.endpointPreview{display:flex;gap:10px;align-items:flex-start;margin:6px 0 10px;padding:11px 14px;border-radius:17px;background:var(--accent);color:var(--text)}
+.endpointPreview span{font-size:11px;font-weight:800;letter-spacing:.06em;line-height:19px}
+.endpointPreview code{overflow-wrap:anywhere;line-height:19px;font-size:12px}
+.apiActions{justify-content:flex-end;flex-wrap:wrap;margin:12px 0 6px}
+.apiActions button{font-size:13px;min-height:38px}
+#apiResult{font-size:13px;overflow-wrap:anywhere;color:var(--muted)}
+#apiResult:not(:empty){padding:10px 14px;background:var(--bg);border-radius:15px;margin:10px 0}
+#apiResult[data-state="bad"]{color:light-dark(#9e2438,#ffb4be)}
+#apiResult[data-state="ok"]{color:light-dark(#146340,#92dfbc)}
+#modelPicker{padding:10px;background:var(--bg);border-radius:19px;margin-top:10px}
+#modelPicker input{width:100%}
+#modelItems{max-height:178px;overflow:auto;display:grid;gap:3px;margin-top:6px}
+#modelItems button{justify-content:flex-start;overflow-wrap:anywhere;text-align:left;white-space:normal;min-height:36px;border-radius:12px;font-size:13px}
+#advancedAPI{border-radius:18px;padding:12px 15px;border:1px solid var(--line);margin:10px 0}
+#advancedAPI summary{font-size:14px;font-weight:600;cursor:pointer}
+#advancedAPI label{margin-top:10px}
+#advancedAPI input[type=checkbox]{justify-self:end}

@@ -23,11 +23,11 @@ Copy-Item assets\icon.ico build\icon.ico
 
 ```powershell
 Push-Location app
-foreach ($case in 'test_providers','test_repair','test_updates','test_custom') {
+foreach ($case in 'test_api','test_providers','test_repair','test_updates','test_custom') {
     .\runtime\python.exe -B -X utf8 "..\$case.py"
 }
 Pop-Location
 .\app\runtime\python.exe -B -X utf8 package.py
 ```
 
-字体测试依赖本机安装的楷体、宋体、Arial 和微软雅黑。建议仅从干净的目录构建发行包，检查 ZIP 文件清单，确认不含用户数据。更新 `app/version.json` 后使用同版本号的正式标签（如 v0.7.0）。
+`test_api.py` 使用模拟数据及回环 HTTP 服务验证接口，不调用远程模型。字体测试依赖本机安装的楷体、宋体、Arial 和微软雅黑。建议仅从干净的目录构建发行包，检查 ZIP 文件清单，确认不含用户数据。更新 `app/version.json` 后使用同版本号的正式标签（如 v0.7.0）。

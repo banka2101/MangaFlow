@@ -20,7 +20,7 @@ class Host : Form {
     WebView2 web=new WebView2{Dock=DockStyle.Fill};
     JavaScriptSerializer js=new JavaScriptSerializer{MaxJsonLength=40000000};
     string[] files={};
-    Process worker;
+    Process worker,probe;
     int revision;
     const string imageFilter="Images|*.png;*.jpg;*.jpeg;*.webp;*.bmp";
     static bool Valid(string path){return ".png .jpg .jpeg .bmp .webp".Split(' ').Contains(Path.GetExtension(path).ToLowerInvariant());}
@@ -35,7 +35,7 @@ class Host : Form {
         StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(248,247,253);
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Controls.Add(web); Shown+=Init;
-        FormClosing+=(s,e)=>{Stop();files=new string[0];PruneClips();};
+        FormClosing+=(s,e)=>{StopProbe();Stop();files=new string[0];PruneClips();};
     }
     async void Init(object sender,EventArgs args){
         try{
@@ -149,6 +149,37 @@ class Host : Form {
         }
         Send(new{kind="empty"});
     }
+    void StopProbe(){
+        var p=probe;
+        probe=null;
+        try{if(p!=null&&!p.HasExited)p.Kill();}catch{}
+    }
+    async Task TestProvider(Dictionary<string,object> q){
+        var token=q["token"];
+        var info=new ProcessStartInfo(Full("runtime/python.exe"),"-B -X utf8 worker.py"){
+            WorkingDirectory=root,CreateNoWindow=true,UseShellExecute=false,
+            RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,
+            StandardOutputEncoding=Encoding.UTF8};
+        StopProbe();
+        try{
+            q["key"]=Secret((string)q["engine"],(string)q["endpoint"]);
+            using(var p=Process.Start(info)){
+                probe=p;
+                try{
+                    p.BeginErrorReadLine();
+                    var bytes=Encoding.UTF8.GetBytes(js.Serialize(q)+"\n");
+                    await p.StandardInput.BaseStream.WriteAsync(bytes,0,bytes.Length);
+                    p.StandardInput.Close();
+                    var line=p.StandardOutput.ReadLineAsync();
+                    if(await Task.WhenAny(line,Task.Delay(185000))!=line)throw new TimeoutException();
+                    if(probe!=p)return;
+                    var result=js.Deserialize<Dictionary<string,object>>(await line);
+                    if((string)result["kind"]!="diagnostic")throw new InvalidDataException();
+                    Send(result);
+                }finally{if(probe==p)StopProbe();}
+            }
+        }catch{Send(new{kind="diagnostic",token,error="连接测试未完成 · Request failed"});}
+    }
     async Task CheckUpdate(string repo){
         var info=new ProcessStartInfo(Full("runtime/python.exe"),"-B -X utf8 updates.py"){
             WorkingDirectory=root,CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=Encoding.UTF8};
@@ -186,6 +217,8 @@ class Host : Form {
                     Process.Start(new ProcessStartInfo(link){UseShellExecute=true});
                 return;
             }
+            if(action=="probe"||action=="listModels"){await TestProvider(q);return;}
+            if(action=="stopProbe"){StopProbe();return;}
             if(action=="inventory"){await Inventory();return;}
             if(action=="pasteText"){Send(new{kind="pasteText",value=Clipboard.GetText()});return;}
             if(action=="copyText"){var txt=(string)q["value"];if(txt.Length>0)Clipboard.SetText(txt);return;}

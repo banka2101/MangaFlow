@@ -12,7 +12,24 @@ Object.assign(words,{
  hint:['拖入多张漫画，或一次翻译整个文件夹','Drop multiple pages or translate a folder.'],
  inspect:['查看队列','View queue'],more:['继续添加图片','Add images'],style:['提示词','Prompt'],engines:['接口','Providers'],recognition:['文字识别','Recognition'],endpoint:['完整请求地址','Request URL'],method:['OCR 请求名','OCR method'],methodHelp:['填写含位置接口名，例如 accurate、general。','Use a method with location data, e.g. accurate or general.'],forget:['清除','Forget'],system:['漫画翻译系统提示词','Manga translation instructions'],systemHelp:['每次翻译都会使用。目标语言、当前对话里的偏好和区域编号规则会自动追加。','Applied to every page. Target language, chat preferences and ID rules are appended.'],saved:['已加密保存','Stored securely'],enter:['输入密钥','Enter API key'],key:['密钥加密保存在应用目录，仅当前 Windows 用户可用。','Keys are encrypted in the app folder for this Windows account. '],cloud:['所选翻译服务会收到原文与提示词。','Text and prompts go to the selected service. '],invalid:['请填写模型名和完整 HTTPS 地址，不要在地址中填写密钥。','Enter a model ID and a full HTTPS URL without keys.'],gemTip:['地址中的 {model} 自动替换成模型名。','{model} is replaced with the model ID.'],moreHint:['可继续拖入或点选追加','Drop or pick more'],queue:['翻译队列','Translation queue'],noPreview:['处理中','Processing'],switch:['切换接口会分别保存模型、地址和密钥。','Each provider keeps its own settings.'],models:['离线模型','Offline'],newChat:['新对话','New chat']
 })
+Object.assign(words,{
+ customAPI:['自定义接口','Custom provider'],wire:['接口协议','Protocol'],
+ endpoint:['API 地址 · 根地址或完整路径','API base or full endpoint'],
+ fetchModels:['获取模型','List models'],probe:['测试连接','Test connection'],
+ apiWait:['正在请求服务商…','Waiting for provider…'],
+ apiOK:['连接正常 · 两条中文译文与编号均通过检查','Connected · Both Chinese lines and IDs passed'],
+ chooseModel:['选择模型 · 返回列表可能不完整','Select a model · Results may be partial'],
+ searchModel:['搜索模型 ID','Search model IDs'],
+ probeHint:['测试会发送两句示例日文，可能计费。不会发送你的图片或自定义提示词。','Test sends two sample lines and may incur charges. No images or personal prompts are sent.'],
+ apiStream:['流式接收 SSE','Stream via SSE'],advancedAPI:['高级设置','Advanced'],
+ apiAuth:['鉴权方式','Authentication'],mergePrompt:['将指令并入用户消息','Include instructions in user message'],
+ mergeHelp:['仅在网关忽略系统指令时启用。合并后指令与原文处于同一权限层级。','For gateways that drop system instructions. This places instructions and source text at the same priority.'],
+ urlHelp:['地址末尾加 # 可固定完整路径。流式请求会等到全部译文校验完成后再嵌字。','Append # to pin an exact endpoint. Streaming still waits for all lines before rendering.'],
+ routeError:['请检查模型、协议和地址是否匹配','Check model, protocol and address'],
+ gemTip:['模型名决定最终请求路径。可使用 {model} 占位符。','The model ID determines the request path. You may use {model}.']
+})
 const profiles={
+ custom:['',''],
  deep:['deepseek-flash','https://api.deepseek.com/chat/completions'],
  zai:['glm-5.4','https://api.z.ai/api/paas/v4/chat/completions'],
  kimi:['kimi-k3.1-pro','https://api.moonshot.cn/v1/chat/completions'],
@@ -28,10 +45,92 @@ const profiles={
 }
 let current='deep',hasKey=false,hasB=false,defaultPrompt='',scans=0
 const endpoint=()=>$('endpoint').value.trim()
+const wireType=()=>current==='custom'?$('wire').value:['gemini','anthropic','responses'].includes(current)?current:'chat'
+function loopback(){return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|#|$)/i.test(endpoint())}
 function validAddress(){
- try{const u=new URL(endpoint());return (u.protocol==='https:'||loopback())&&!u.username&&!u.password&&!u.search&&!u.hash}catch{return false}
+ try{
+  const addr=endpoint().replace(/#$/,'')
+  const u=new URL(addr)
+  return /^https?:\/\/[^/]+/i.test(addr)&&!/[\\?#\s]/.test(addr)&&!/[{}@]/.test(addr.split('/')[2])&&(u.protocol==='https:'||loopback())&&!u.username&&!u.password
+ }catch{return false}
 }
-function loopback(){return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//i.test(endpoint())}
+function previewRoute(){
+ if(!validAddress())return ''
+ const kind=wireType(),fixed=endpoint().endsWith('#')
+ const ops={chat:'chat/completions',responses:'responses',anthropic:'messages',gemini:'models/{model}:generateContent'}
+ const model=$('model').value.trim()||'{model}'
+ const raw=endpoint().replace(/#$/,'')
+ let uri=raw.replace(/\/+$/,'')
+ if(wireType()==='gemini'&&(!model.replace(/^models\//,'')||['.','..'].includes(model)))return ''
+ const suffix=uri.match(/\/(chat\/completions|responses|messages|models\/[^/]+:(?:streamGenerateContent|generateContent))$/)
+ if(suffix&&suffix[1]!==ops[kind]&&!(kind==='gemini'&&suffix[1].startsWith('models/')))return ''
+ if(fixed)uri=raw
+ else if(!suffix){
+  if(!/\/v[0-9]+(?:beta[0-9]*|alpha[0-9]*)?$/.test(uri))uri+=kind==='gemini'?'/v1beta':'/v1'
+  uri+='/'+ops[kind]
+ }else if(kind==='gemini')uri=uri.slice(0,suffix.index)+'/'+ops.gemini
+ if(kind==='gemini'&&!fixed&&$('apiStream').checked)uri=uri.replace(/:generateContent$/,':streamGenerateContent')
+ if(kind==='gemini'&&uri.endsWith(':streamGenerateContent'))uri+='?alt=sse'
+ const id=kind==='gemini'?model.replace(/^models\//,''):model
+ return uri.replaceAll('{model}',model==='{model}'?model:encodeURIComponent(id).replace(/[!'()*]/g,c=>'%'+c.charCodeAt().toString(16).toUpperCase()))
+}
+let apiToken=0,probing=false,modelChoices=[]
+function apiOptions(){
+ return {protocol:wireType(),auth:$('apiAuth').value,inline:$('mergePrompt').checked,stream:$('apiStream').checked}
+}
+function apiView(){
+ $('protocolRow').hidden=$('customAPI').hidden=current!=='custom'
+ $('resolved').textContent=previewRoute()||t('routeError')
+ $('modelSearch').placeholder=t('searchModel')
+ $('fetchModels').disabled=$('probe').disabled=probing||busy
+ $('stopProbe').hidden=!probing
+}
+function apiStatus(msg,state=''){
+ $('apiResult').dataset.state=state
+ $('apiResult').textContent=msg
+}
+function resetAPI(){
+ if(probing)send('stopProbe')
+ apiToken++;probing=false;apiStatus('')
+ modelChoices=[];$('modelPicker').hidden=true;$('modelItems').replaceChildren()
+ apiView()
+}
+function queryProvider(action){
+ if(probing||busy)return
+ if(!previewRoute()||action==='probe'&&!$('model').value.trim())return apiStatus(t('routeError'),'bad')
+ if(!($('key').value.trim()||hasKey||loopback()))return apiStatus(t('missing'),'bad')
+ storeProfile()
+ resetAPI();probing=true;apiView();apiStatus(t('apiWait'))
+ send(action,{...apiOptions(),token:apiToken,engine:current,endpoint:endpoint(),model:$('model').value.trim()})
+}
+function renderModels(){
+ const list=$('modelItems'),query=$('modelSearch').value.trim().toLowerCase()
+ list.replaceChildren()
+ for(const name of modelChoices.filter(name=>name.toLowerCase().includes(query))){
+  const b=add(list,'button',name===$('model').value?'chosen':'',name)
+  b.onclick=()=>{
+   $('model').value=name;storeProfile();loadInstruction();resetAPI();refresh()
+  }
+ }
+}
+function handleDiagnostic(d){
+ if(!probing||d.token!==apiToken)return
+ probing=false;apiView()
+ if(d.error)return apiStatus(d.error,'bad')
+ if(d.models){
+  modelChoices=d.models;$('modelSearch').value='';$('modelPicker').hidden=false;renderModels()
+  apiStatus(t('chooseModel')+' · '+modelChoices.length,'ok')
+ }else apiStatus(t('apiOK')+' · '+(d.ms/1000).toFixed(1)+' s','ok')
+}
+$('stopProbe').onclick=resetAPI
+$('fetchModels').onclick=()=>queryProvider('listModels')
+$('probe').onclick=()=>queryProvider('probe')
+$('modelSearch').oninput=renderModels
+for(const id of ['wire','apiStream','apiAuth','mergePrompt'])$(id).onchange=()=>{
+ if(id==='wire'){importGeminiModel();loadInstruction()}
+ storeProfile();resetAPI();menus.forEach(sync=>sync())
+}
+$('key').addEventListener('input',resetAPI)
 function vault(b=false,action='check'){
  const input=$(b?'baidu':'key'),id=b?'paddle':current,addr=b?'paddle':endpoint()
  if(id==='local'||!b&&!validAddress())return
@@ -41,14 +140,24 @@ function vault(b=false,action='check'){
  if(action!=='check')delete input.dataset.changed
  if(action==='forget')input.value=''
 }
+function importGeminiModel(){
+ if(wireType()!=='gemini')return
+ const m=endpoint().match(/\/models\/([^/]+):(?:streamGenerateContent|generateContent)\/?#?$/)
+ if(!m||m[1]==='{model}')return
+ try{$('model').value=decodeURIComponent(m[1]);loadInstruction()}catch{}
+}
 function loadProfile(){
  current=$('provider').value
- const [model,addr]=JSON.parse(localStorage['preset-'+current]||'null')||profiles[current]
- $('model').value=model;$('endpoint').value=addr;$('key').value='';hasKey=false;delete $('key').dataset.changed;loadInstruction();vault()
+ const [model,addr,opts={}]=JSON.parse(localStorage['preset-'+current]||'null')||profiles[current]
+ $('wire').value=opts.protocol||'chat';$('apiAuth').value=opts.auth||'auto'
+ $('mergePrompt').checked=!!opts.inline;$('apiStream').checked=!!opts.stream
+ $('model').value=model;$('endpoint').value=addr;$('key').value='';hasKey=false;delete $('key').dataset.changed
+ if(!opts.protocol)importGeminiModel()
+ loadInstruction();resetAPI();vault()
 }
 function storeProfile(){
  if(!validAddress())return
- localStorage['preset-'+current]=JSON.stringify([$('model').value.trim(),endpoint()])
+ localStorage['preset-'+current]=JSON.stringify([$('model').value.trim(),endpoint(),apiOptions()])
  vault(false,'remember')
 }
 function showStored(){
@@ -68,7 +177,8 @@ function options(page='api',warning=''){
  if(!$('settings').open)$('settings').showModal()
 }
 function saveSettings(){
- if(current!=='local'&&(!validAddress()||!$('model').value.trim())){options('api',t('invalid'));return}
+ if(probing)resetAPI()
+ if(current!=='local'&&(!previewRoute()||!$('model').value.trim())){options('api',t('routeError'));return}
  storeProfile();vault(true,'remember')
  localStorage.paddleMethod=$('method').value.trim()||'PP-OCRv6';$('method').value=localStorage.paddleMethod
  localStorage.customPrompt=$('system').value.trim();$('settings').close()
@@ -89,10 +199,10 @@ $('inspect').onclick=showQueue;$('closeQ').onclick=()=>$('queue').close()
 $('addMore').onclick=()=>{$('queue').close();send('pick')}
 $('method').value=localStorage.paddleMethod||'PP-OCRv6'
 $('resetPrompt').onclick=()=>{$('system').value=defaultPrompt;localStorage.removeItem('customPrompt');updateCounters()}
-$('forget').onclick=()=>vault(false,'forget')
+$('forget').onclick=()=>{resetAPI();vault(false,'forget')}
 $('forgetB').onclick=()=>vault(true,'forget')
-$('endpoint').oninput=()=>{hasKey=false;$('key').value='';delete $('key').dataset.changed;showStored()}
-$('endpoint').onchange=()=>{storeProfile();vault()}
+$('endpoint').oninput=()=>{hasKey=false;$('key').value='';delete $('key').dataset.changed;showStored();resetAPI()}
+$('endpoint').onchange=()=>{importGeminiModel();apiView();storeProfile();vault()}
 $('model').onchange=storeProfile
 $('key').onchange=()=>vault(false,'remember')
 $('baidu').onchange=()=>vault(true,'remember')
@@ -181,13 +291,13 @@ $('ggufFile').onchange=()=>{localStorage.customFile=$('ggufFile').value;syncTemp
 $('ggufFolder').onclick=()=>send('models')
 $('scanModels').onclick=()=>send('inventory')
 const localName=()=>resources.find(r=>r.id===localId())?.name||'GGUF'
-const modelScope=()=>current==='local'?localId():current+':'+$('model').value.trim()
+const modelScope=()=>current==='local'?localId():current+':'+(current==='custom'?wireType()+':':'')+$('model').value.trim()
 function loadInstruction(){
  $('instruction').value=localStorage['system-'+modelScope()]||'';updateCounters()
  $('scope').textContent=(current==='local'?localName():$('model').value)+' · '+t('instructionHelp')
 }
 $('instruction').oninput=()=>{localStorage['system-'+modelScope()]=$('instruction').value}
-$('model').oninput=loadInstruction
+$('model').oninput=()=>{loadInstruction();resetAPI()}
 function pickLocal(id){
  localStorage.localId=id;$('localModel').value=id;syncTemplate()
  $('provider').value='local';$('provider').dispatchEvent(new Event('change'));loadInstruction()
@@ -477,6 +587,7 @@ function refresh(){
  $('localRow').hidden=!local;$('customBox').hidden=!local||localStorage.localId!=='custom';library()
  $('scope').textContent=(local?localName():$('model').value)+' · '+t('instructionHelp')
  label($('engine'),local?localName():$('provider').selectedOptions[0].textContent,'spark')
+ apiView()
  $('tip').textContent=t(current==='gemini'?'gemTip':current==='ark'?'arkTip':current==='bailian'?'aliTip':'switch')
  $('inspect').hidden=!selected
  if(selected&&selected.count>1)$('filename').textContent=t('queue')+' · '+selected.names.slice(0,3).join(' / ')+(selected.count>3?' …':'')
@@ -545,11 +656,11 @@ $('go').onclick=()=>{
  if(engine==='local'&&localId()==='custom'){options('api',t('missingFile'));return}
  const missing=['lama',...(ocr==='local'?ocrIds():[]),...(engine==='local'?[localId()]:[])].find(id=>!installedModel(id))
  if(missing){if(ocrIds().includes(missing)||missing==='lama')manageOCR();else options('offlinePanel');$('devices').textContent=t('needs')+' · '+(resources.find(a=>a.id===missing)?.name||missing);return}
- if(engine!=='local'&&(!hasKey&&!loopback()||!validAddress()||!$('model').value.trim())||ocr==='paddle'&&!hasB){options('api',t('missing'));return}
+ if(engine!=='local'&&(!hasKey&&!loopback()||!previewRoute()||!$('model').value.trim())||ocr==='paddle'&&!hasB){options('api',t('missing'));return}
  let note=$('note').value.trim(),target=$('target').value
  let request=name+' · '+(folder||count>1?count+t('n')+' · ':'')+$('target').selectedOptions[0].textContent+(note?' · '+note:'')
  start(request,src);clear(false);$('note').value=''
- send('run',{engine,letterFont:localStorage.letterFont||'',ggufTemplate:$('ggufTemplate').value,maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,ocr,method:$('method').value.trim()||'PP-OCRv6',model:$('model').value,note,target})
+ send('run',{engine,...apiOptions(),letterFont:localStorage.letterFont||'',ggufTemplate:$('ggufTemplate').value,maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,ocr,method:$('method').value.trim()||'PP-OCRv6',model:$('model').value,note,target})
 }
 $('note').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('go').click()}}
 window.ondragover=e=>{e.preventDefault();if(!busy&&!$('settings').open)document.body.classList.add('drag')}
@@ -557,6 +668,7 @@ window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag'
 window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');if(!busy&&!$('settings').open&&e.dataTransfer.files.length){const files=Array.from(e.dataTransfer.files);for(let i=0;i<files.length;i+=30)bridge.postMessageWithAdditionalObjects({action:'drop'},files.slice(i,i+30))}}
 bridge.addEventListener('message',({data:d})=>{
  switch(d.kind){
+ case 'diagnostic':handleDiagnostic(d);break
  case 'update':
   checking=false;releaseResult=d;updateView()
   if(d.status==='newVersion'&&!$('settings').open)toast(t('newVersion')+' · '+d.latest)

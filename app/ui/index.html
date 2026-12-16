@@ -28,17 +28,34 @@
 </div>
 <div id="fontMenu" class="popup" popover="auto"><input id="fontQuery" type="search" autocomplete="off"><div id="fontList" role="listbox"></div></div>
 </section><section id="api"><h3 data-t="translate"></h3>
-<label><span data-t="engineName"></span><select id="provider"><option value="deep">DeepSeek</option><option value="zai">Z.ai</option><option value="kimi">Kimi</option><option value="ark" data-t="ark"></option><option value="bailian" data-t="bailian"></option><option value="minimax">MiniMax</option><option value="step" data-t="step"></option><option value="chat">OpenAI · Chat Completions</option><option value="responses">OpenAI · Responses</option><option value="anthropic">Anthropic · Messages</option><option value="gemini">Gemini · Native</option><option value="local" data-t="offline"></option></select></label>
+<label><span data-t="engineName"></span><select id="provider"><option value="deep">DeepSeek</option><option value="zai">Z.ai</option><option value="kimi">Kimi</option><option value="ark" data-t="ark"></option><option value="bailian" data-t="bailian"></option><option value="minimax">MiniMax</option><option value="step" data-t="step"></option><option value="chat">OpenAI · Chat Completions</option><option value="responses">OpenAI · Responses</option><option value="anthropic">Anthropic · Messages</option><option value="gemini">Gemini</option><option value="custom" data-t="customAPI"></option><option value="local" data-t="offline"></option></select></label>
 <label id="localRow"><span data-t="model"></span><select id="localModel"><option value="q35">Qwen3.5 · 4B</option></select></label>
 <div id="customBox" hidden>
 <label><span data-t="ggufFile"></span><select id="ggufFile"></select></label>
 <label><span data-t="template"></span><select id="ggufTemplate"><option value="auto" data-t="autoGPU"></option><option value="native" data-t="native"></option><option value="chatml">ChatML</option><option value="q35">Qwen3 / 3.5</option><option value="q4">Qwen4</option><option value="gem2">Gemma 4</option><option value="distill">DeepSeek R1 Distill</option></select></label>
 <p data-t="ggufHelp"></p><div class="row"><button id="ggufFolder" data-icon="folder" data-t="modelsDir"></button><button id="scanModels" data-t="rescan"></button></div></div>
 <div id="deep">
+<label id="protocolRow" hidden><span data-t="wire"></span><select id="wire"><option value="chat">Chat Completions</option><option value="responses">Responses</option><option value="anthropic">Messages</option><option value="gemini">generateContent</option></select></label>
 <label><span data-t="model"></span><input id="model" spellcheck="false"></label>
 <label class="stack"><span data-t="endpoint"></span><input id="endpoint" type="url" autocomplete="off" spellcheck="false"></label>
+<div class="endpointPreview"><span>POST</span><code id="resolved"></code></div>
 <p id="tip"></p>
 <div class="secret row"><label for="key">API Key</label><div class="keybox"><input id="key" autocomplete="off" type="text" spellcheck="false"><button id="eyekey" data-icon="eye" data-title="hide"></button></div><button id="forget" data-t="forget"></button></div>
+<div class="row apiActions">
+<button id="fetchModels" data-t="fetchModels"></button>
+<button id="probe" data-t="probe" class="primary"></button>
+<button id="stopProbe" hidden data-t="stop"></button>
+</div>
+<div id="apiResult" role="status" aria-live="polite"></div>
+<div id="modelPicker" hidden><input id="modelSearch" data-title-search="searchModel" type="search" autocomplete="off"><div id="modelItems"></div></div>
+<p data-t="probeHint"></p>
+<details id="advancedAPI"><summary data-t="advancedAPI"></summary>
+<label><span data-t="apiStream"></span><input id="apiStream" type="checkbox"></label>
+<div id="customAPI" hidden>
+<label><span data-t="apiAuth"></span><select id="apiAuth"><option value="auto" data-t="autoGPU"></option><option value="bearer">Authorization · Bearer</option><option value="x-api-key">x-api-key</option><option value="x-goog-api-key">x-goog-api-key</option></select></label>
+<label><span data-t="mergePrompt"></span><input id="mergePrompt" type="checkbox"></label>
+<p data-t="mergeHelp"></p></div>
+<p data-t="urlHelp"></p></details>
 </div><details id="instructions"><summary data-t="instructions"></summary><p id="scope"></p><textarea id="instruction" rows="4" maxlength="30000" aria-describedby="instructionCount"></textarea><output class="counter" id="instructionCount" for="instruction"></output></details><div class="row" id="ocrHead"><h3 data-t="recognition" class="grow"></h3><button id="getKey" data-t="getKey"></button></div>
 <label>OCR<select id="ocr"><option value="local" data-t="localOCR"></option><option value="paddle" data-t="baiduOCR"></option></select></label>
 <div id="ocrParts"><label><span data-t="detector"></span><select id="det"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="tiny">v6 Tiny · Lite</option><option value="v5">v5 Mobile</option></select></label>

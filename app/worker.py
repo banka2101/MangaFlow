@@ -1,11 +1,11 @@
-import sys,os,json,urllib.request as http,urllib.parse as url,hashlib,subprocess,time,uuid,shutil,base64
+import sys,os,json,urllib.request as http,urllib.parse as url,hashlib,subprocess,time,uuid,shutil,base64,re
 from pathlib import Path
 sys.stdout.reconfigure(encoding='utf-8')
 sys.stdin.reconfigure(encoding='utf-8')
 def emit(kind,**values):
     print(json.dumps(dict(kind=kind,**values),ensure_ascii=False),flush=True)
 import offline
-from providers import post,generate,make_prompt,unpack
+from providers import diagnostic,generate,make_prompt,unpack
 from paddle_cloud import recognize
 def translate(groups,o):
     system,raw=make_prompt(groups,o)
@@ -13,8 +13,22 @@ def translate(groups,o):
         answer=offline.complete(system,raw,o,emit)
     else:
         answer=generate(system,raw,o)
-    return unpack(answer,len(groups))
+    values=unpack(answer,len(groups))
+    # Only flag clear whole-page mismatches. Single names and short SFX are ambiguous.
+    if o['engine']!='local' and o['target'].endswith('Chinese'):
+        text=' '.join(values)
+        if (sum(bool(re.search('[ぁ-ヿ]',g['text'])) for g in groups)>=2
+                and not re.search(r'[\u3400-\u9fff]',text) and len(re.findall('[A-Za-z]+',text))>=8):
+            raise ValueError('疑似返回英文，请检查模型或自定义接口的合并指令选项 · Unexpected English output')
+    return values
 def run(o):
+    if o['action'] in ('listModels','probe'):
+        try:
+            result=diagnostic(o)
+        except Exception as e:
+            result={'error':str(e)[:150] if type(e) is ValueError else '接口响应异常 · Unexpected response'}
+        emit('diagnostic',token=o['token'],**result)
+        return
     if o['action'] in ('download','delete'):
         offline.manage(o,emit);emit('installed',**offline.inspect());return
     import restoration,lettering
