@@ -17,6 +17,8 @@ with ZipFile(tmp,'w',ZIP_DEFLATED,compresslevel=2) as z:
 with ZipFile(tmp) as z:
  assert z.testzip() is None
  assert z.read('MangaFlow/LICENSE') == Path('LICENSE').read_bytes()
+ for name in ('providers.py','adapters.py','transport.py','worker.py','ui/index.html','ui/style.css'):
+  assert z.read('MangaFlow/'+name) == (root/name).read_bytes()
  assert not any(i.startswith(('MangaFlow/data/','MangaFlow/demo/','MangaFlow/output/')) for i in z.namelist())
  for name in ['MangaFlow.exe','runtime/python.exe','ui/app.js','models/lamalarge.onnx','models/ctd.onnx','masking.py','custom_gguf.py','lettering.py','llama/llama-completion.exe','models/PP-OCRv6_det_small.onnx','models/PP-OCRv6_rec_small.onnx','paddle_cloud.py','updates.py','version.json','restoration.py','lama.dml','dml/onnxruntime/capi/DirectML.dll','models/runtime-vulkan/llama-completion.exe']: assert 'MangaFlow/'+name in z.namelist()
  print(len(z.namelist()),tmp.stat().st_size)

@@ -557,7 +557,9 @@ Object.assign(words,{
  checkBusy:['正在检查 GitHub…','Checking GitHub…'],noRelease:['仓库不可访问，或尚未发布正式版。','Repository unavailable or no stable release yet.'],
  limited:['GitHub 限制了请求，请稍后再试。','GitHub request limit reached. Try later.'],
  badVersion:['无法识别版本号，请使用 v1.2.3 格式的标签。','Expected a release tag like v1.2.3.'],
- newVersion:['发现新版本','Update available'],upToDate:['已是最新版本','Up to date'],
+ newVersion:['发现新版本','Update available'],upToDate:['已是最新正式版','Up to date'],
+ localAhead:['本机版本较新，无需更新','Local build is newer. No update needed.'],
+ localVersion:['本机版本','Installed'],stableVersion:['GitHub 正式版','GitHub release'],
  netError:['无法检查更新，请检查网络后重试。','Update check failed. Check your connection and retry.']
 })
 let releaseResult={},checking=false
@@ -568,7 +570,13 @@ function updateView(){
  $('repo').disabled=checking
  $('showRelease').hidden=!releaseResult.link
  const status=checking?'checkBusy':blank?'noRepo':releaseResult.status
- $('updateStatus').textContent=status?t(status)+(releaseResult.latest?' · '+releaseResult.latest:''):''
+ const info=$('updateStatus')
+ info.textContent=status?t(status):''
+ if(releaseResult.latest){
+  const format=value=>'v'+String(value).replace(/^v/i,'')
+  const local=format(releaseResult.current||$('version').textContent)
+  info.append(document.createElement('br'),t('localVersion')+' '+local+'  ·  '+t('stableVersion')+' '+format(releaseResult.latest))
+ }
 }
 function checkRelease(){
  if(checking||!$('repo').value.trim())return

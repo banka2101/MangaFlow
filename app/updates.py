@@ -21,9 +21,13 @@ def check(value,current):
             release=json.loads(response.read(2097152))
         tag=release.get('tag_name','')
         if release.get('draft') or release.get('prerelease'):return dict(status='noRelease')
-        if not version(tag) or not version(current):return dict(status='badVersion')
-        return dict(status='newVersion' if version(tag)>version(current) else 'upToDate',
-                    latest=tag,link=f'https://github.com/{repo}/releases/latest')
+        remote,local=version(tag),version(current)
+        if not remote or not local:return dict(status='badVersion')
+        status='upToDate'
+        if remote>local:status='newVersion'
+        elif remote<local:status='localAhead'
+        return dict(status=status,current=current,latest=tag,
+                    link=f'https://github.com/{repo}/releases/latest')
     except urllib.error.HTTPError as e:
         return dict(status={404:'noRelease',403:'limited',429:'limited'}.get(e.code,'netError'))
     except (ValueError,OSError,AttributeError,TypeError):return dict(status='netError')
