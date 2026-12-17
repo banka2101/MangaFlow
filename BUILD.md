@@ -23,8 +23,9 @@ Copy-Item assets\icon.ico build\icon.ico
 
 ```powershell
 Push-Location app
-foreach ($case in 'test_api','test_providers','test_repair','test_updates','test_custom','test_handwriting') {
+foreach ($case in 'test_api','test_providers','test_repair','test_updates','test_custom','test_handwriting','test_studio') {
     .\runtime\python.exe -B -X utf8 "..\$case.py"
+    if ($LASTEXITCODE -ne 0) { throw "$case failed" }
 }
 Pop-Location
 .\app\runtime\python.exe -B -X utf8 package.py

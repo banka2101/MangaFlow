@@ -6,6 +6,8 @@
 
 [下载 Windows x64 便携版](https://github.com/banka2101/MangaFlow/releases/latest) · [使用说明](app/使用说明.md) · [反馈问题](https://github.com/banka2101/MangaFlow/issues)
 
+**v0.9.0 新增专业模式。** 打开原图，一键生成可编辑译稿，再用套索补选漏字、修复背景或逐框改译文。按 F1 查看操作教程和技术手册。[查看更新与下载便携包](https://github.com/banka2101/MangaFlow/releases/tag/v0.9.0)
+
 ![翻译前后对照，左侧是简体中文译图，右侧是日文原图](docs/images/comparison.png)
 
 ## 核心特性
