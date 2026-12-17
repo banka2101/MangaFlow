@@ -221,7 +221,8 @@ details[open] summary:after{content:"−"}
 #guide nav .guide-category{margin:12px 10px 5px}
 #guide nav .guide-category:first-child{margin-top:3px}
 #guide nav button{width:100%;display:block;text-align:left;font-weight:500;padding:7px 10px;border-radius:14px;white-space:normal}
-#guide .guide-content{padding:12px 12px 5px 3px;user-select:text}
+#guide .guide-content{padding:12px 12px 5px 3px;user-select:text;overflow-wrap:anywhere}
+#guide .guide-copy{margin:0 0 16px 38px}
 #guide h3{color:var(--text);font-size:22px;margin:6px 0 20px;line-height:1.35}
 #guide ol{list-style:none;counter-reset:step;display:grid;gap:17px;padding:0;margin:0 0 22px}
 #guide li{display:grid;grid-template-columns:27px 1fr;gap:11px;line-height:1.7;font-size:14px;counter-increment:step}

@@ -1,12 +1,12 @@
 // Local, bilingual walkthroughs. Each entry has a menu label, steps and a practical tip.
-function guideTopics(studio,en){
+function guideTopics(mode,en){
  const groups=[]
  const section=(zh,english)=>groups.push({name:en?english:zh,items:[]})
- function topic(zh,english){
+ function topic(zh,english,example=false){
   const [title,...lines]=en?english:zh
-  groups.at(-1).items.push({title,tip:lines.pop(),steps:lines})
+  groups.at(-1).items.push({title,tip:lines.pop(),steps:lines,example})
  }
- if(!studio){
+ if(mode==='home'){
   section('开始翻译','Get started')
   topic([
    '翻译第一张漫画',
@@ -114,7 +114,7 @@ function guideTopics(studio,en){
    'Back up your images and projects before closing the app and deleting its folder.',
    'Keys are stored in plain text in data/keys. Projects contain original images. Share exported PNGs or the untouched release archive.'
   ])
- }else{
+ }else if(mode==='studio'){
   section('制作初稿','Start a draft')
   topic([
    '一键预处理整页',
@@ -223,6 +223,114 @@ function guideTopics(studio,en){
    'To show a mask, choose Export red overlay before repair. A normal export omits red marks and guides.',
    'Exporting PNG does not save an editable project. Projects include original pixels and text, so check what you share.'
   ])
+ }else if(mode==='tech'){
+  section('工作原理','How it works')
+  topic([
+   '一页漫画的处理流程',
+   '主界面发送图片或专业模式点「一键预处理」，都会进入 worker.py 的 process_pages。程序先读取原图，记录文字坐标、内容和方向。',
+   '相邻文字行按位置分组，每组分配编号。模型按编号返回译文，程序用编号将译文放回原来的位置。',
+   '程序生成原字蒙版、修复背景，再按区域排版。主界面输出 PNG，专业模式把底图和可编辑文字图层送回画布。',
+   '想判断问题出在哪一步？漏字先看原文和蒙版，错译核对原文与提示词，残影检查蒙版边缘。'
+  ],[
+   'From image to translation',
+   'Both chat jobs and Studio Auto-translate use process_pages in worker.py. The app reads the original and records text, coordinates and direction.',
+   'Nearby lines are grouped and numbered. Each translation comes back with an ID that matches it to a region on the page.',
+   'The app masks the old lettering, restores the background and lays out new text. Chat writes a PNG. Studio returns a background and editable layers.',
+   'Check OCR and masks for missed text, source text and prompts for mistranslations, and mask edges for leftover ink.'
+  ])
+  topic([
+   '桌面应用的技术栈',
+   'MangaFlow.exe 使用 C#、.NET Framework 4.8 和 WinForms 管理窗口、文件选择和子进程。WebView2 显示本地 HTML、CSS 和 JavaScript 界面。',
+   '界面把任务交给桌面外壳。外壳启动随包的 Python 3.12，通过标准输入和输出交换 JSON 消息，逐步显示进度。',
+   'NumPy 和 OpenCV 处理像素，ONNX Runtime 运行视觉模型，Pillow 负责自动嵌字。专业模式用 Canvas 绘制选区和手动编辑的文字。',
+   '便携包自带 Python 和推理组件。Windows 仍需具备 WebView2、.NET Framework 和相应的微软运行库。'
+  ],[
+   'Desktop technology stack',
+   'The C# host uses .NET Framework 4.8 and WinForms for windows, file selection and processes. WebView2 displays local HTML, CSS and JavaScript.',
+   'The host launches the bundled Python 3.12 worker. JSON messages on standard input and output carry tasks, progress and results.',
+   'NumPy and OpenCV process pixels. ONNX Runtime runs vision models. Pillow handles automatic lettering. Studio uses Canvas for selections and edited text.',
+   'Python and inference components are bundled. Windows still needs WebView2, .NET Framework and the related Microsoft runtimes.'
+  ])
+  section('模型与算法','Models and algorithms')
+  topic([
+   '文字检测与识别',
+   '本地默认使用飞桨 PP-OCRv6 Small。检测模型找出文字框，识别模型读取框内字符。两者可分别更换，推理由 vision.py 在 CPU 上执行。',
+   '开启手写增强后，handwriting.py 会分块放大、复读部分竖排文字，把结果映射回原图，再合并重复候选。',
+   '选用飞桨 AI Studio 时，paddle_cloud.py 提交整页图片并读取带坐标的结果。开启增强仍需要本地检测与识别模型。',
+   '框的位置对、字读错了，优先尝试更换识别模型。连框都没有，先检查检测模型，或在专业模式手动补框。'
+  ],[
+   'Detection and OCR',
+   'PP-OCRv6 Small is the local default. A detector locates text and a recognizer reads it. You can change them independently. vision.py runs both on CPU.',
+   'Handwriting enhancement in handwriting.py enlarges tiles, rereads selected vertical lines, maps coordinates back to the page and merges duplicates.',
+   'With AI Studio, paddle_cloud.py sends the full page and reads positioned results. Enhancement still requires local OCR models.',
+   'Right box but wrong letters? Try a different recognizer. Missing box? Check the detector or draw the box in Studio.'
+  ])
+  topic([
+   '翻译模型与云端协议',
+   'providers.py 合并译者提示词、模型专属指令、目标语言和本次要求，附上编号原文。程序检查返回的编号和译文是否完整。',
+   '云端支持 OpenAI 兼容 Chat Completions、Responses、Anthropic Messages 和 Gemini 原生协议。transport.py 发送请求，adapters.py 提取译文。',
+   '本地由 offline.py 调用 llama.cpp 运行 GGUF，可选 CPU、Vulkan 或 CUDA。可下载 Qwen3.5、Gemma 4 等模型，也能导入兼容的 GGUF。',
+   'catalog.json 列出可下载模型和校验值。翻译模型另行选装，当前是否已安装以「离线模型」为准。'
+  ],[
+   'Translation and protocols',
+   'providers.py combines the translator prompt, model instructions, language and job preferences with numbered text. The app checks returned IDs and translations.',
+   'Cloud options include Chat Completions, Responses, Anthropic Messages and native Gemini. transport.py sends requests and adapters.py extracts answers.',
+   'offline.py calls llama.cpp to run GGUF models on CPU, Vulkan or CUDA. Download a model such as Qwen3.5 or Gemma 4, or import a compatible GGUF.',
+   'catalog.json lists downloads and checksums. Translation models are optional. See Offline models for installation status.'
+  ])
+  topic([
+   '蒙版、修复与排版',
+   'masking.py 在识别区域内分析笔画。增强蒙版会结合 Comic Text Detector 的像素预测，尽量避开气泡边线。红色预览显示预计擦除的范围。',
+   'Manga-LaMa 根据周围画面补全蒙版区域。自动修复可用 CPU 或 DirectML。专业模式手动修复还支持免模型的 OpenCV 快速填补。',
+   'layout.py 根据框尺寸、文字方向和目标语言决定字号与换行，lettering.py 负责字体和缺字回退。专业模式可再改图层。',
+   '如果红色蒙版压住线稿，先用橡皮减去多选区域再修复。修复模型很难还原已经被整块遮住的细节。'
+  ],[
+   'Masks, repair and lettering',
+   'masking.py identifies strokes inside recognized regions. Enhanced masks use Comic Text Detector predictions to protect bubble outlines. Red shows the proposed mask.',
+   'Manga-LaMa fills masked pixels from surrounding artwork. Automatic repair can run on CPU or DirectML. Manual Fast fill in Studio uses OpenCV without a model.',
+   'layout.py fits text by region, direction and target language. lettering.py handles fonts and missing glyphs. You can adjust the result in Studio.',
+   'If the mask covers line art, erase that part of the mask before repair. A model may not reconstruct hidden details accurately.'
+  ])
+  section('二次开发','Customization')
+  topic([
+   '明文源码与重新编译',
+   '便携版以 MangaFlow.exe 所在目录为起点。ui/ 下的 HTML、CSS、JavaScript，根目录的 .py 脚本、prompt.txt 和 catalog.json 都是可编辑的明文文件。',
+   '界面和脚本改好后，保存为 UTF-8 并重启。修改 prompt.txt 后，如果已有自定义提示词，请先备份，再到「设置 → 提示词」恢复默认。',
+   'EXE 是编译好的桌面外壳。要改窗口、文件对话框或桌面通信，到源码仓库修改 Host.cs，再按 BUILD.md 运行 build.ps1。',
+   '仓库中的 app/ 对应便携版根目录。源码地址为 github.com/banka2101/MangaFlow。模型权重和 DLL 属于二进制文件。'
+  ],[
+   'Editable source and builds',
+   'Start beside MangaFlow.exe. Files in ui/ and the top-level Python scripts, prompt.txt and catalog.json ship as editable plain text.',
+   'Save UI and script changes as UTF-8 and restart. A saved custom prompt overrides prompt.txt. Back it up before restoring the default in Settings → Prompt.',
+   'The desktop EXE is compiled. To change windows, native dialogs or host messaging, edit Host.cs in the repository and follow BUILD.md to run build.ps1.',
+   'The app/ folder at github.com/banka2101/MangaFlow maps to the portable folder. DLLs and model weights are binary files.'
+  ])
+  topic([
+   '交给 Agent 自由修改',
+   '你可以自己改，也可以授权编程 Agent 按你的需求自由增删功能、重写界面、调整算法或接入新模型。先给它一份干净的项目副本。',
+   '明确要改的行为、希望保留的功能和验收方法。下面这段示例可以直接复制给 Agent。',
+   '请修改 MangaFlow 的 ui/studio.js 和 ui/studio.css，在专业模式增加「重置缩放」按钮，复用现有适应窗口功能。保留中英文与深浅主题，测试小窗口布局，并列出改动文件。',
+   'Agent 由你选择并授权。无需向它提供 data/keys、私人漫画、译图或真实工程。使用测试页即可验证大多数改动。'
+  ],[
+   'Customize with an Agent',
+   'You can freely modify the app yourself or authorize a coding Agent to add or remove features, redesign the interface, change algorithms or integrate models. Start with a clean copy.',
+   'Describe the behavior you want, what to preserve and how to test it. Copy the following example into your coding tool.',
+   'Edit ui/studio.js and ui/studio.css to add a Reset zoom button in Studio. Reuse the existing fit action. Keep both languages and themes, test a small window and list the files changed.',
+   'You choose and authorize the Agent. Use sample pages and keep data/keys, private images, output and personal projects out of the shared workspace.'
+  ],true)
+  topic([
+   '测试、回退与分享',
+   '修改前先备份文件或提交 Git。用同一张测试页对照修改前后，检查预览、翻译、嵌字、工程重开与 PNG 导出。',
+   '在源码仓库按 BUILD.md 准备运行库。接口改动可运行 test_api.py，工作台可运行 test_studio.py。出错时还原改动文件并重启。',
+   '分享前从干净副本打包，保留项目的 MIT 版权与许可声明。第三方组件和模型各有授权，详见 licenses/NOTICE.md。',
+   '更多文件说明、Agent 示例和验收清单见程序目录里的《使用说明.md》。'
+  ],[
+   'Test, revert and share',
+   'Back up files or commit in Git. Compare the same sample page before and after. Check preview, translation, lettering, reopening projects and PNG export.',
+   'Prepare the runtime as described in BUILD.md. Try test_api.py for API changes and test_studio.py for Studio. Restore edited files and restart to revert.',
+   'Build from a clean copy. Retain the MIT copyright and license notice for MangaFlow. Check licenses/NOTICE.md for third-party components and models.',
+   'See 使用说明.md in the portable folder for the file map, Agent example and verification checklist.'
+  ])
  }
  return groups
 }
@@ -244,11 +352,13 @@ function openGuide(mode){
  const head=add(dialog,'div','guide-head')
  const title=add(head,'h2','',t('help'));title.id='guideTitle'
  const modes=add(head,'div','guide-modes')
- const home=add(modes,'button','',tr('主界面','Chat')),studio=add(modes,'button','',t('studio'))
- const initial=mode==='studio'?studio:home
- initial.autofocus=true
- home.onclick=()=>switchMode('home')
- studio.onclick=()=>switchMode('studio')
+ const tabs={home:tr('主界面','Chat'),studio:t('studio'),tech:tr('技术与 Agent','Tech & Agent')}
+ for(const [id,name] of Object.entries(tabs)){
+  const tab=add(modes,'button','',name)
+  tab.dataset.mode=id
+  tab.autofocus=mode===id
+  tab.onclick=()=>switchMode(id)
+ }
  const close=add(head,'button','guide-close')
  label(close,'','x');close.title=tr('关闭','Close');close.setAttribute('aria-label',close.title)
  close.onclick=()=>dialog.close()
@@ -281,6 +391,13 @@ function openGuide(mode){
   add(content,'h3','',item.title)
   const ol=add(content,'ol')
   for(const step of item.steps)add(ol,'li','',step)
+  if(item.example){
+   const copy=add(content,'button','guide-copy',tr('复制给 Agent 的示例','Copy Agent example'))
+   copy.onclick=()=>{
+    send('copyText',{value:item.steps.at(-1)})
+    copy.textContent=tr('已复制示例','Example copied')
+   }
+  }
   const tip=add(content,'aside')
   label(add(tip,'b'),tr('小提示','Tip'),'spark')
   add(tip,'p','',item.tip)
@@ -304,9 +421,8 @@ function openGuide(mode){
   nav.scrollTop=0;select(0,false)
  }
  function switchMode(to){
-  const professional=to==='studio'
-  home.setAttribute('aria-pressed',String(!professional));studio.setAttribute('aria-pressed',String(professional))
-  groups=guideTopics(professional,en);search.value='';filter()
+  for(const tab of modes.children)tab.setAttribute('aria-pressed',String(tab.dataset.mode===to))
+  groups=guideTopics(to,en);search.value='';filter()
  }
  search.oninput=filter
  search.onkeydown=e=>{
