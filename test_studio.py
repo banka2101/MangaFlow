@@ -72,7 +72,53 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(layer['translation'],'Hello')
             self.assertFalse(layer['vertical'])
 
+    def test_studio_preparation_in_memory(self):
+        opts = dict(action='studio',cmd='prepare',source=self.doc['source'],
+                    engine='local',target='English',ocr='local',handwriting=True,
+                    maskMode='basic',repairDevice='cpu',letterFont='')
+        line = ((32,32,60,90),'こんにちは',.99)
+        events = []
+        clean = Image.new('RGB',self.page.size,'white')
+        with patch.object(worker,'emit',side_effect=lambda kind,**values:events.append((kind,values))), \
+             patch.object(layout,'detect',return_value=[line[0]]), \
+             patch.object(layout,'read',return_value=[line]), \
+             patch('handwriting.enhance',return_value=[line]) as enhance, \
+             patch.object(worker,'translate',return_value=['Hello']), \
+             patch.object(layout,'erase',return_value=clean) as erase:
+            worker.run(opts)
+        self.assertEqual([v['step'] for k,v in events if k=='stage'],
+                         ['ocr','boost','translate','erase','layout'])
+        enhance.assert_called_once()
+        self.assertTrue(erase.call_args.kwargs['prepared'][0].any())
+        self.assertEqual(events[-1][0],'studio')
+        doc = events[-1][1]['doc']
+        self.assertNotIn('source',doc)
+        self.assertNotIn('mask',doc)
+        self.assertEqual(studio.decode(doc['base']).tobytes(),clean.tobytes())
+        self.assertEqual(doc['layers'][0]['translation'],'Hello')
+        self.assertFalse(doc['layers'][0]['vertical'])
+        self.assertIn('sprite',doc['layers'][0])
+        self.assertFalse(Path('output').exists())
+        doc.update(source=opts['source'],font='a'*24)
+        doc['layers'][0]['font']='b'*24
+        path=Path('reopen.mflow')
+        studio.write_project(path,doc)
+        self.assertEqual(studio.open_page(path)['doc'],doc)
+
+    def test_failed_prepare_does_not_write_or_expose_credentials(self):
+        opts=dict(action='studio',cmd='prepare',source=self.doc['source'],target='English',
+                  ocr='paddle',method='PP-OCRv6',paddle='test-token',key='test-secret',repairDevice='cpu')
+        with patch.object(worker,'emit') as emit, \
+             patch.object(worker,'recognize',side_effect=ValueError('test-token test-secret')), \
+             patch.object(worker,'translate') as translate:
+            worker.run(opts)
+        emit.assert_called_with('studio',error='*** ***')
+        translate.assert_not_called()
+        self.assertFalse(Path('output').exists())
+
     def test_reject_bad_input(self):
+        with self.assertRaises(ValueError):
+            studio.validate(dict(self.doc,font='file:///external.ttf'))
         with self.assertRaises(ValueError):
             studio.validate(dict(self.doc,base='https://invalid'))
         with self.assertRaises(ValueError):

@@ -1,5 +1,5 @@
 """Offline editing commands. Projects contain pixels and text, never paths or provider settings."""
-import base64, io, json, time, uuid
+import base64, io, json, re, time, uuid
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -36,6 +36,9 @@ def validate(doc):
         if doc.get(key):
             decode(doc[key], size)
     area = 0
+    for item in [doc, *doc['layers']]:
+        if not re.fullmatch(r'(?:[0-9a-f]{24})?', item.get('font', '')):
+            raise ValueError('Invalid font ID')
     for layer in doc['layers']:
         x, y, r, s = layer['box']
         if not (0 <= x < r <= w and 0 <= y < s <= h and all(type(i) is int for i in layer['box'])):
@@ -70,13 +73,13 @@ def write_project(path, doc):
         tmp.unlink(missing_ok=True)
 
 
-def retain_project(filename, arr, clean, mask, groups, values, target):
+def project_data(clean, mask, groups, values, target, font=''):
     from layout import render
-    doc = dict(version=1, source=png(Image.fromarray(arr)), layers=[], target=target)
+    doc = dict(version=1, layers=[], target=target, font=font)
     if clean is not None:
         doc['base'] = png(clean)
     if mask is not None:
-        overlay = Image.new('RGBA', (arr.shape[1], arr.shape[0]), '#ef3156')
+        overlay = Image.new('RGBA', (mask.shape[1], mask.shape[0]), '#ef3156')
         overlay.putalpha(Image.fromarray(mask))
         doc['mask'] = png(overlay)
     for i, g in enumerate(groups):
@@ -85,10 +88,17 @@ def retain_project(filename, arr, clean, mask, groups, values, target):
         layer = dict(box=box, text=g['text'], translation=values[i] if values else '',
                      vertical=bool(g['vertical']) and target != 'English')
         if values:
+            layer['white'] = sum(clean.getpixel(((x+r)//2,(s+y)//2))) <= 340
             # Preserve the exact automatic lettering until this particular layer is edited.
             local = dict(g, box=[0, 0, r-x, s-y])
             layer['sprite'] = png(render(clean.crop(box), [local], [values[i]], target, transparent=True))
         doc['layers'].append(layer)
+    return doc
+
+
+def retain_project(filename, arr, clean, mask, groups, values, target, font=''):
+    doc = project_data(clean, mask, groups, values, target, font)
+    doc['source'] = png(Image.fromarray(arr))
     write_project(project_path(filename), doc)
 
 

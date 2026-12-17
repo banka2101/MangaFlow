@@ -24,7 +24,15 @@ def translate(groups,o):
 def run(o):
     if o['action']=='studio':
         try:
-            if o['cmd']=='translate':
+            if o['cmd']=='prepare':
+                from studio import decode, LIMIT
+                if o['target'] not in ('Simplified Chinese','Traditional Chinese','English'):
+                    raise ValueError('请选择翻译语言 · Select a target language')
+                doc=process_pages(o,decode(o['source']).convert('RGB'))
+                if len(o['source'])+len(json.dumps(doc,ensure_ascii=False).encode('utf8'))>LIMIT:
+                    raise ValueError('工程过大，请先分页 · Split the page first')
+                emit('studio',doc=doc)
+            elif o['cmd']=='translate':
                 result=translate([{'text':o['text']}],o)
                 emit('studio',translation=result[0])
             else:
@@ -32,6 +40,8 @@ def run(o):
                 emit('studio',**handle(o))
         except Exception as ex:
             msg=str(ex)[:180] if type(ex) is ValueError and o['cmd']!='translate' else '操作失败，请检查文件、模型或接口设置 · Check file, models or provider'
+            for key in ('key','paddle'):
+                if o.get(key):msg=msg.replace(o[key],'***')
             emit('studio',error=msg)
         return
     if o['action'] in ('listModels','probe'):
@@ -43,6 +53,10 @@ def run(o):
         return
     if o['action'] in ('download','delete'):
         offline.manage(o,emit);emit('installed',**offline.inspect());return
+    process_pages(o)
+
+def process_pages(o,studio_page=None):
+    """Use the same pipeline for file batches and a single in-memory editor page."""
     import restoration,lettering
     if not lettering.select(o.get('letterFont')):emit('fontFallback')
     preview=o.get('target')=='mask'
@@ -56,15 +70,18 @@ def run(o):
             sys.path.pop(0)
             gpu=None
     from layout import open_image,detect,read,group,erase,render,np
-    paths=list(map(Path,o['files']))
-    out=Path('output')/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:5])
-    out.mkdir(parents=True)
+    if studio_page is None:
+        paths=list(map(Path,o['files']))
+        out=Path('output')/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:5])
+        out.mkdir(parents=True)
+    else:
+        paths=[None]
     failures=[];done=[];project_errors=[]
     def retain(filename,arr,clean,mask,groups,values):
         if o.get('keepProject'):
             try:
                 from studio import retain_project
-                retain_project(filename,arr,clean,mask,groups,values,o['target'])
+                retain_project(filename,arr,clean,mask,groups,values,o['target'],o.get('letterFont',''))
             except Exception:
                 project_errors.append(filename.name)
     total=len(paths)
@@ -81,10 +98,11 @@ def run(o):
             progress=(.75+.25*(index+(offset-.55)/.45)/total if code in ('erase','layout')
                       else .75*(index+offset/.55)/total)
         else:progress=(index+offset)/total
-        emit('stage',index=index,total=total,step=code,file=path.name,progress=progress)
+        emit('stage',index=index,total=total,step=code,file=path.name if path else '',progress=progress)
     def translate_page(path):
         stage('ocr')
-        im=open_image(path);arr=np.array(im)
+        im=studio_page if studio_page is not None else open_image(path)
+        arr=np.array(im)
         boxes=None
         det,rec=o.get('det','small'),o.get('rec','small')
         if o['ocr']=='paddle':
@@ -142,6 +160,9 @@ def run(o):
                 repair_status()
         if not gpu:clean=erase(arr,groups,prepared=prepared)
         stage('layout')
+        if studio_page is not None:
+            from studio import project_data
+            return project_data(clean,None,groups,values,o['target'],o.get('letterFont',''))
         filename=out/('%04d_'%(index+1)+path.stem[:90]+'.png')
         render(clean,groups,values,o.get('target')).save(filename)
         retain(filename,arr,clean,None,groups,values)
@@ -151,6 +172,9 @@ def run(o):
         for k in ('key','paddle'):
             if o.get(k):msg=msg.replace(o[k],'***')
         failures.append(path.name+' · '+msg)
+    if studio_page is not None:
+        index,path=0,None
+        return finish_page(*translate_page(path))
     if split:
         for index,path in enumerate(paths):
             try:

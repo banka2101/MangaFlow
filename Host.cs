@@ -258,9 +258,10 @@ class Host : Form {
                         }
                         q["path"]=path;
                     }
-                    if(cmd=="translate"){
+                    if(cmd=="translate"||cmd=="prepare"){
                         string engine=(string)q["engine"];
                         q["key"]=engine=="local"?"":Secret(engine,(string)q["endpoint"]);
+                        if(cmd=="prepare")q["paddle"]=(string)q["ocr"]=="paddle"?Secret("paddle","paddle"):"";
                     }
                     await Run(js.Serialize(q));
                 }catch(Exception){Send(new{kind="studio",error="操作未完成 · Studio unavailable"});}

@@ -5,6 +5,7 @@ window.studio=(()=>{
  const q=id=>root.querySelector('#s-'+id)
  const tr=(zh,en)=>$('lang').value==='en'?en:zh
  const paths={
+  lasso:'M7 16C-1 12 3 4 13 4s12 12 0 13M8 18c0 4 8 5 10 2M11 16a2.6 2.6 0 1 0-5.2 0 2.6 2.6 0 1 0 5.2 0',
   move:'M5 3l14 10-7 1-3 7z',box:'M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M9 9h6m-3 0v7',
   wand:'M3 18L15 6l3 3L6 21zM12 9l3 3M6 3v6M3 6h6m10 7v6m-3-3h6',
   brush:'M9 13L19 3q4-1 2 3L12 16M9 13q-5 0-5 5l-2 3q10 1 10-5z',
@@ -16,10 +17,12 @@ window.studio=(()=>{
   ['move','选择','Select','拖动文字框，拖右下角缩放。','Move a text box or resize its bottom corner.'],
   ['box','文字框','Text','框选漏字，在右侧识别或直接输入译文。','Draw a box to read or add lettering.'],
   ['wand','魔法棒','Wand','沿字的外缘拖框选笔画，再点「消除并修复」。','Drag around the letters, then apply repair.'],
+  ['lasso','套索','Lasso','按住沿边缘描一圈，松开闭合。可选只提取笔画或整块填充。','Trace the outline and release to close. Select strokes or fill the whole shape.'],
   ['brush','画笔','Brush','涂出想消除的区域。','Paint an area to remove.'],
   ['rubber','橡皮','Eraser','从蒙版中擦去误选区域。','Subtract from the red mask.']
  ]
  let source,base,mask,layers,active,mode,view,zoom,drag,pending,dirty,undo,redo,folder,typing,hasMask
+ let pageFont,fontScope,warning
  const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
  const context=c=>c.getContext('2d')
  const width=()=>source.width,height=()=>source.height
@@ -46,6 +49,7 @@ window.studio=(()=>{
   add(top,'b','',tr('专业模式','Studio'))
   add(top,'span','grow').id='s-name'
   button(top,'open',tr('打开','Open'),()=>load(''),'folder')
+  button(top,'prepare',tr('一键预处理','Auto-translate'),prepare,'spark').title=tr('从原图识别、翻译、生成蒙版、修复并嵌字','Read, translate, mask, repair and letter the original page')
   button(top,'save',tr('保存工程','Save project'),save)
   button(top,'export',tr('导出 PNG','Export PNG'),exportPage,'download').className='primary'
   const rail=add(root,'div','st-rail')
@@ -64,8 +68,23 @@ window.studio=(()=>{
   stage.onpointerdown=down;stage.onpointermove=move;stage.onpointerup=up;stage.onpointercancel=cancelDrag
   scroll.onwheel=e=>{if(e.ctrlKey&&source){e.preventDefault();scale(zoom*(e.deltaY>0?.86:1.16))}}
   const side=add(root,'div','st-side')
+  const setup=add(side,'div','st-card st-setup')
+  const settings=add(setup,'div','st-line')
+  const target=add(settings,'select');target.id='s-target';target.ariaLabel=tr('目标语言','Target language')
+  for(const op of $('target').options)if(op.value!=='mask')target.add(new Option(op.textContent,op.value))
+  button(settings,'font',tr('字体','Font'),chooseFace)
+  const options=add(setup,'details')
+  add(add(options,'summary'),'span','',tr('预处理选项','Page settings')+' · '+providerName())
+  add(options,'small','',$('ocr').selectedOptions[0].textContent+'  /  '+providerName())
+  field(options,'boost',t('handwriting'),'checkbox').checked=$('handwriting').checked
+  field(options,'note',tr('本页翻译要求','Page instructions'),'textarea').maxLength=500
+  makeFonts()
   const maskPanel=add(side,'div','st-card')
   add(maskPanel,'b','',tr('蒙版与修复','Mask & repair'))
+  const shapes=add(maskPanel,'div','st-line st-switch');shapes.id='s-shapes'
+  button(shapes,'rectangle',tr('矩形','Rectangle'),()=>setMode('wand'))
+  button(shapes,'free',tr('自由勾边','Freehand'),()=>setMode('lasso'))
+  field(maskPanel,'solid',tr('填满套索内部','Fill lasso interior'),'checkbox')
   field(maskPanel,'radius',tr('笔刷直径','Diameter'),'range',1,90,12).oninput=updateValues
   field(maskPanel,'tolerance',tr('魔棒灵敏度','Sensitivity'),'range',1,100,78).oninput=updateValues
   add(maskPanel,'small').id='s-values'
@@ -93,8 +112,7 @@ window.studio=(()=>{
   }).hidden=true
   field(card,'text',tr('原文','Original text'),'textarea')
   const trans=add(card,'div','st-line')
-  const target=add(trans,'select');target.id='s-target'
-  for(const op of $('target').options)if(op.value!=='mask')target.add(new Option(op.textContent,op.value))
+  button(trans,'layerFont',tr('文字字体','Font'),chooseFace)
   button(trans,'translate',tr('翻译此框','Translate'),translate)
   add(card,'small','',tr('使用当前翻译接口，云端将收到此框原文和提示词。','Uses your provider. Cloud receives this text and prompts.'))
   field(card,'translation',tr('译文 / 嵌字','Lettering'),'textarea')
@@ -115,6 +133,7 @@ window.studio=(()=>{
    el.onblur=()=>{typing=null}
   }
   const bottom=add(root,'div','st-bottom')
+  add(bottom,'progress').id='s-progress';q('progress').hidden=true
   add(bottom,'span','grow').id='s-status';q('status').role='status'
   button(bottom,'stop',t('stop'),()=>send('stop'),'stop').hidden=true
   button(bottom,'folder',tr('打开保存位置','Show folder'),()=>send('open',{path:folder}),'folder').hidden=true
@@ -128,13 +147,77 @@ window.studio=(()=>{
   add(welcome,'small','',t('retainHint'))
   updateValues()
  }
+ function providerName(){
+  return $('provider').value==='local'?localName():$('provider').selectedOptions[0].textContent
+ }
+ const face=id=>deviceInfo.fonts?.find(f=>f.id===id)
+ function makeFonts(){
+  const menu=add(root,'div','st-card');menu.id='s-fonts';menu.popover='auto'
+  const scope=add(menu,'div','st-line st-switch')
+  button(scope,'one',tr('当前文字框','Selection'),()=>showFonts('one'))
+  button(scope,'all',tr('整页与新文字','Page & new text'),()=>showFonts('all'))
+  const search=add(menu,'input');search.type='search';search.placeholder=t('fontQuery');search.id='s-search'
+  search.oninput=()=>showFonts(fontScope)
+  search.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter')q('faces').querySelector('button')?.click()}
+  add(menu,'div','st-list').id='s-faces'
+  add(menu,'small').id='s-sample'
+ }
+ function chooseFace(e){
+  const pop=q('fonts'),r=e.currentTarget.getBoundingClientRect()
+  q('search').value='';q('one').disabled=!selectedLayer()
+  showFonts(e.currentTarget===q('layerFont')&&selectedLayer()?'one':'all')
+  pop.showPopover()
+  pop.style.left=bounded(r.right-pop.offsetWidth,10,innerWidth-pop.offsetWidth-10)+'px'
+  pop.style.top=bounded(r.bottom+6,10,innerHeight-pop.offsetHeight-10)+'px'
+  q('search').focus()
+  q('faces').querySelector('.on')?.scrollIntoView({block:'nearest'})
+ }
+ function showFonts(scope){
+  fontScope=scope
+  const list=q('faces'),sample=q('sample'),current=scope==='one'?selectedLayer()?.font??pageFont:pageFont
+  for(const id of ['one','all'])q(id).classList.toggle('on',scope===id)
+  list.replaceChildren()
+  function preview(f){
+   sample.textContent=(selectedLayer()?.translation||tr('今天也要加油！ Comic','Once upon a time… 漫画')).slice(0,42)
+   Object.assign(sample.style,faceStyle(f))
+  }
+  preview(face(current))
+  for(const f of matchingFonts(q('search').value)){
+   const id=f?.id||''
+   const b=button(list,'face-'+id,fontName(f),()=>{
+    record()
+    const change=l=>{if((l.font??pageFont)!==id)delete l.sprite}
+    if(scope==='one'){
+     const l=selectedLayer();change(l);l.font=id
+    }else{
+     for(const l of layers){change(l);delete l.font}
+     pageFont=id
+    }
+    q('fonts').hidePopover();view='edit';sync();paint()
+    status(fontName(f)+' · '+(f&&!f.cjk?t('latinHint'):q(scope).textContent))
+   })
+   b.classList.toggle('on',id===current)
+   b.onmouseenter=b.onfocus=()=>preview(f)
+  }
+  if(!list.children.length)add(list,'small','',t('noFonts'))
+  list.scrollTop=0
+ }
+ function refreshFaces(){
+  const l=selectedLayer()
+  q('layerFont').disabled=!l
+  for(const [key,id] of [['font',pageFont],['layerFont',l?.font??pageFont]]){
+   const f=face(id),b=q(key)
+   b.title=id&&!f?t('fontMissing'):fontName(f)
+   b.textContent=tr('字体','Font')+' · '+(f?fontName(f):tr('默认','Default'))
+  }
+ }
  function updateValues(){q('values').textContent=q('radius').value+' px   ·   '+q('tolerance').value+'%'}
  function open(path){
   makeUI();root.hidden=false;root.className='empty'
   for(const el of document.querySelectorAll('body>header,#main'))el.inert=true
   q('start').focus()
   source=null;dirty=false;pending=null;layers=[];active=-1;drag=null
-  status(tr('本地工作台 · 仅点击翻译时调用翻译接口','Local editor · provider used only for Translate'))
+  status(tr('打开原图后点「一键预处理」，或直接校对已有工程。','Open an original for Auto-translate or proofread an existing project.'))
   if(path)load(path)
  }
  function leave(){return !dirty||confirm(tr('尚未保存工程，放弃修改？','Discard unsaved project changes?'))}
@@ -146,12 +229,28 @@ window.studio=(()=>{
   source=base=mask=layers=undo=redo=drag=null
  }
  function load(path){if(leave())request('open',{path})}
+ function prepare(){
+  const opts=pageOptions(q('target').value,q('note').value.trim(),q('boost').checked,pageFont)
+  const missing=missingResource(false,opts.ocr,opts.handwriting,opts.engine)
+  if(!deviceInfo.items)return status(tr('模型清单正在加载，请稍后再试。','Loading models, try again shortly.'))
+  if(missing)return status(t('needs')+' · '+(resources.find(a=>a.id===missing)?.name||missing)+tr('，请在设置 → 离线模型中安装。',' · See Settings → Offline models.'))
+  if(missingProvider(false,opts.ocr,opts.engine))return status(t('missing'))
+  const reminders=[]
+  if(layers.length||base!==source||hasMask)
+   reminders.push(tr('从原图重新处理会替换当前底图、文字和蒙版。完成后可撤销。','Reprocessing the original replaces the current background, text and mask. You can undo it.'))
+  if(opts.ocr==='paddle')reminders.push(tr('飞桨云端 OCR 将收到整页原图。','Paddle cloud OCR will receive this page.'))
+  if(opts.engine!=='local')reminders.push(providerName()+tr(' 将收到原文和提示词，可能计费。',' will receive text and prompts. Charges may apply.'))
+  if(reminders.length&&!confirm(reminders.join('\n')+'\n\n'+tr('开始整页预处理？','Process the page?')))return
+  warning=''
+  request('prepare',{...opts,source:source.src})
+ }
  function request(cmd,data){
   if(pending)return
   if(JSON.stringify(data).length>37000000)return status(tr('数据过大，请分页处理或仅导出 PNG','Data too large. Split page or export PNG.'))
   pending=cmd
   for(const el of root.children)if(!el.classList.contains('st-bottom'))el.inert=true
-  q('stop').hidden=!['repair','translate','ocr'].includes(cmd)
+  q('stop').hidden=!['repair','translate','ocr','prepare'].includes(cmd)
+  q('progress').hidden=cmd!=='prepare';q('progress').value=.01
   status(tr('处理中…','Working…'));send('studio',{cmd,...data})
  }
  const image=async data=>{const img=new Image();img.src=data;await img.decode();return img}
@@ -159,19 +258,28 @@ window.studio=(()=>{
   try{
    if(d.cancel||d.kind==='cancel'){status(tr('已取消','Cancelled'));return}
    if(d.error||d.message)throw Error(d.error||d.message)
-   if(pending==='open'){
-    const doc=d.doc,src=await image(doc.source),background=doc.base?await image(doc.base):src
+   if(pending==='open'||pending==='prepare'){
+    const auto=pending==='prepare'
+    const doc=d.doc,src=auto?source:await image(doc.source),background=doc.base?await image(doc.base):src
     const overlay=canvas(src.width,src.height)
     if(doc.mask)context(overlay).drawImage(await image(doc.mask),0,0)
-    for(const l of doc.layers)if(l.sprite)l.sprite=await image(l.sprite)
+    await Promise.all(doc.layers.map(async l=>{if(l.sprite)l.sprite=await image(l.sprite)}))
+    if(auto)record()
+    else{
+     dirty=false;undo=[];redo=[];q('name').textContent=d.name;q('folder').hidden=true
+     q('note').value='';q('boost').checked=$('handwriting').checked
+    }
+    pageFont=doc.font??localStorage.letterFont??''
     source=src;base=background;mask=overlay;layers=doc.layers;active=layers.length?0:-1
-    hasMask=!!doc.mask;dirty=false;undo=[];redo=[];view='edit'
-    q('name').textContent=d.name;q('folder').hidden=true
+    hasMask=!!doc.mask;view='edit'
     q('target').value=doc.target&&doc.target!=='mask'?doc.target:$('target').value==='mask'?'Simplified Chinese':$('target').value
     const page=q('page');page.width=width();page.height=height()
     root.className='';q('welcome').hidden=true
     scale();sync();setMode(layers.length?'move':'box')
-    if(!d.name.toLowerCase().endsWith('.mflow'))status(tr('平面图 · 框选漏字，或用魔法棒擦去旧字再加文字框。','Flat image · use Wand to remove old letters and Text to add new ones.'))
+    if(auto){
+     root.querySelector('.st-side').scrollTop=0
+     status(tr('预处理完成 · ','Page ready · ')+layers.length+tr(' 个文字框，点选改字，Ctrl + Z 撤销整轮。',' editable boxes. Select to correct or Ctrl + Z to undo.')+warning)
+    }else if(!d.name.toLowerCase().endsWith('.mflow'))status(tr('原图可点「一键预处理」生成译稿。旧译图可用套索消除旧字后重新嵌字。','Auto-translate an original, or use Lasso to correct a flat image.'))
    }else if(pending==='repair'){
     const fixed=await image(d.base)
     record();base=fixed;resetMask();view='edit';paint()
@@ -200,18 +308,27 @@ window.studio=(()=>{
   }catch(e){status(e.message)}
   finally{
    for(const el of root.children)el.inert=false
-   q('stop').hidden=true;pending=null
+   q('stop').hidden=q('progress').hidden=true;pending=null
    ;(source?q('page'):q('start')).focus({preventScroll:true})
   }
  }
  function receive(d){
   if(!pending)return false
+  if(pending==='prepare'){
+   if(d.kind==='stage'){
+    q('progress').value=d.progress
+    status(t(d.step==='translate'?'trans':d.step)+' · '+Math.round(d.progress*100)+'%')
+    return true
+   }
+   if(d.kind==='repairing'||d.kind==='using'){status(t(d.kind==='using'?'trans':'erase')+' · '+d.name);return true}
+   if(d.kind==='maskFallback'||d.kind==='fontFallback'){warning+=' · '+t(d.kind==='maskFallback'?'maskFailed':'fontMissing');return true}
+  }
   if(['using','localRetry'].includes(d.kind))return true
   if(!['studio','error','cancel'].includes(d.kind))return false
   receiveResult(d);return true
  }
  function save(){
-  request('save',{doc:{version:1,source:source.src,base:base===source?null:base.src,mask:hasMask?mask.toDataURL():null,
+  request('save',{doc:{version:1,font:pageFont,source:source.src,base:base===source?null:base.src,mask:hasMask?mask.toDataURL():null,
    layers:layers.map(l=>({...l,sprite:l.sprite?.src})),target:q('target').value}})
  }
  function exportPage(){
@@ -232,14 +349,14 @@ window.studio=(()=>{
   if(!selectedLayer().text.trim())return status(tr('请识别或输入原文','Read or type original text first'))
   const opts=translationOptions()
   if(opts.engine!=='local'&&!hasKey&&!loopback())return status(t('missing'))
-  request('translate',{...opts,note:'',target:q('target').value,text:selectedLayer().text})
+  request('translate',{...opts,note:q('note').value.trim(),target:q('target').value,text:selectedLayer().text})
  }
  function repair(){
   if(!q('fast').checked&&!installedModel('lama'))return status(tr('请安装修复模型，或勾选快速填补','Install LaMa or use Fast fill'))
   request('repair',{base:base.src,mask:mask.toDataURL(),fast:q('fast').checked})
  }
  // Copy on write for the mask. History entries share untouched artwork and sprites.
- function snapshot(){return {base,mask,hasMask,active,layers:layers.map(l=>({...l}))}}
+ function snapshot(){return {base,mask,hasMask,pageFont,active,layers:layers.map(l=>({...l}))}}
  function record(changeMask=false){
   undo.push(snapshot());redo=[];dirty=true;typing=null
   const limit=Math.max(2,Math.min(40,Math.floor(48000000/(width()*height()))))
@@ -250,7 +367,7 @@ window.studio=(()=>{
   const [from,to]=direction<0?[undo,redo]:[redo,undo]
   if(!from.length||drag)return
   to.push(snapshot())
-  ;({base,mask,hasMask,active,layers}=from.pop())
+  ;({base,mask,hasMask,pageFont,active,layers}=from.pop())
   dirty=true;typing=null;view='edit';sync();paint()
  }
  function resetMask(){mask=canvas(width(),height());hasMask=false}
@@ -271,6 +388,7 @@ window.studio=(()=>{
  }
  function sync(){
   const l=selectedLayer()
+  refreshFaces()
   q('candidate').hidden=true
   list()
   const row=q('layer-'+active)
@@ -286,7 +404,11 @@ window.studio=(()=>{
  }
  function setMode(id){
   mode=id;view='edit'
-  if(['wand','brush','rubber'].includes(id))root.querySelector('.st-side').scrollTop=0
+  q('shapes').hidden=!['wand','lasso'].includes(id)
+  q('rectangle').classList.toggle('on',id==='wand')
+  q('free').classList.toggle('on',id==='lasso')
+  q('solid').parentElement.hidden=id!=='lasso'
+  if(['wand','lasso','brush','rubber'].includes(id))q('radius').scrollIntoView({block:'nearest'})
   for(const [key,,,zh,en] of tools){
    q(key).classList.toggle('on',key===mode)
    if(key===mode)status(tr(zh,en))
@@ -310,9 +432,9 @@ window.studio=(()=>{
  }
  function letter(ctx,l,x,y,w,h){
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
-  const font=$('fontPreview').style,vertical=l.vertical
+  const font=faceStyle(face(l.font??pageFont)),vertical=l.vertical
   function layout(size){
-   ctx.font=(font.fontWeight||400)+' '+size+'px '+(font.fontFamily||'"Microsoft YaHei", sans-serif')
+   ctx.font=font.fontStyle+' '+font.fontWeight+' '+size+'px '+font.fontFamily
    const lines=[]
    for(const line of l.translation.split('\n')){
     let buf=''
@@ -363,7 +485,18 @@ window.studio=(()=>{
   }
   if(mode==='box'||mode==='move')layers.forEach((l,i)=>outline(l.box,i===active))
   if(drag?.rect)outline(drag.rect,true)
+  if(drag?.points){
+   trace(ctx,drag.points)
+   ctx.fillStyle='rgba(237,49,86,.14)';ctx.fill('evenodd')
+   ctx.setLineDash([]);ctx.lineWidth=3*z;ctx.strokeStyle='white';ctx.stroke()
+   ctx.setLineDash([5*z,3*z]);ctx.lineWidth=1.5*z;ctx.strokeStyle='#5128c7';ctx.stroke()
+  }
   ctx.restore()
+ }
+ function trace(ctx,points){
+  ctx.beginPath();ctx.moveTo(...points[0])
+  for(let i=1;i<points.length;i++)ctx.lineTo(...points[i])
+  ctx.closePath()
  }
  function point(e){
   const rect=q('page').getBoundingClientRect()
@@ -375,7 +508,8 @@ window.studio=(()=>{
   const [x,y]=point(e)
   q('page').setPointerCapture(e.pointerId)
   drag={x,y,id:e.pointerId}
-  if(mode==='move'){
+  if(mode==='lasso')drag.points=[[x,y]]
+  else if(mode==='move'){
    const near=selectedLayer()?.box
    if(near&&Math.hypot(x-near[2],y-near[3])<11/zoom)drag.resize=true
    else active=layers.findLastIndex(({box:[a,b,c,d]})=>x>=a&&x<=c&&y>=b&&y<=d)
@@ -409,6 +543,9 @@ window.studio=(()=>{
     l.box=[a+u,b+v,c+u,d+v]
    }
    info()
+  }else if(drag.points){
+   const last=drag.points.at(-1)
+   if(last[0]!==x||last[1]!==y)drag.points.push([x,y])
   }else if(mode==='brush'||mode==='rubber')stroke(x,y)
   else drag.rect=[Math.min(x,drag.x),Math.min(y,drag.y),Math.max(x,drag.x),Math.max(y,drag.y)]
   paint()
@@ -417,7 +554,18 @@ window.studio=(()=>{
  function up(e){
   if(!drag||drag.id!==e.pointerId)return
   move(e)
-  const box=drag.rect;drag=null
+  const {rect:box,points}=drag;drag=null
+  if(points){
+   if(points.length>=3){
+    const bounds=[width(),height(),0,0]
+    for(const [x,y] of points){
+     bounds[0]=Math.min(x,bounds[0]);bounds[1]=Math.min(y,bounds[1])
+     bounds[2]=Math.max(x,bounds[2]);bounds[3]=Math.max(y,bounds[3])
+    }
+    if(bounds[2]>bounds[0]&&bounds[3]>bounds[1])wand(bounds,points)
+   }
+   paint();return
+  }
   if(box&&box[2]-box[0]>=3&&box[3]-box[1]>=3){
    if(mode==='wand')wand(box)
    else{
@@ -430,31 +578,44 @@ window.studio=(()=>{
  }
  // Use the dominant tone in the rectangle as paper, then expand just the
  // contrasting strokes by one pixel. Never select outside the user's bounds.
- function wand(box){
+ function wand(box,points=null){
   const [x,y,r,s]=box,w=r-x,h=s-y
   const c=crop(base,box),ctx=context(c),bitmap=ctx.getImageData(0,0,w,h),data=bitmap.data
-  const count=wandPixels(data,w,h,+q('tolerance').value)
+  let inside
+  if(points){
+   ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(-x,-y)
+   trace(ctx,points);ctx.fill('evenodd');ctx.restore()
+   const shape=ctx.getImageData(0,0,w,h).data
+   inside=new Uint8Array(w*h)
+   for(let i=0;i<inside.length;i++)inside[i]=shape[i*4+3]>=128?1:0
+  }
+  const solid=!!points&&q('solid').checked
+  const count=wandPixels(data,w,h,+q('tolerance').value,inside,solid)
   if(!count)return status(tr('没有选中笔画，请提高灵敏度或使用画笔。','Raise sensitivity or paint manually.'))
   ctx.putImageData(bitmap,0,0);record(true);context(mask).drawImage(c,x,y)
   hasMask=true;view='edit';paint()
-  status(tr('已选中笔画，请用橡皮修边后消除。','Strokes selected. Refine with Eraser before repair.'))
+  status(solid?tr('已填充套索范围，可继续修边。','Lasso filled. Refine with Eraser.'):tr('已选中笔画，请用橡皮修边后消除。','Strokes selected. Refine with Eraser before repair.'))
  }
- function wandPixels(data,w,h,sensitivity){
+ function wandPixels(data,w,h,sensitivity,inside,solid=false){
   const gray=new Uint8Array(w*h),hist=new Uint32Array(256)
+  let area=0
   for(let i=0;i<gray.length;i++){
+   if(inside&&!inside[i])continue
+   area++
    const k=i*4
    gray[i]=Math.round(.299*data[k]+.587*data[k+1]+.114*data[k+2]);hist[gray[i]]++
   }
   let paper=0,n=0
-  while(paper<255&&(n+=hist[paper])<gray.length*.5)paper++
+  while(paper<255&&(n+=hist[paper])<area*.5)paper++
   const threshold=5+(100-sensitivity)*1.15
   data.fill(0)
   let count=0
   for(let i=0;i<gray.length;i++){
-   if((paper>128?paper-gray[i]:gray[i]-paper)<threshold)continue
+   if(inside&&!inside[i])continue
+   if(!solid&&(paper>128?paper-gray[i]:gray[i]-paper)<threshold)continue
    count++
-   for(const k of [i,i+w,i-w,i%w?i-1:i,i%w<w-1?i+1:i]){
-    if(k<0||k>=gray.length)continue
+   for(const k of solid?[i]:[i,i+w,i-w,i%w?i-1:i,i%w<w-1?i+1:i]){
+    if(k<0||k>=gray.length||inside&&!inside[k])continue
     data[k*4]=239;data[k*4+1]=49;data[k*4+2]=86;data[k*4+3]=255
    }
   }
@@ -465,7 +626,9 @@ window.studio=(()=>{
  })
  root.addEventListener('keydown',e=>{
   e.stopPropagation()
-  if(pending||drag)return
+  if(pending)return
+  if(drag){if(e.key==='Escape'&&drag.points)cancelDrag();return}
+  if(q('fonts').matches(':popover-open'))return
   if(e.key==='Escape')return close()
   if(!source)return
   const key=e.key.toLowerCase()

@@ -339,22 +339,30 @@ function previewFont(){
  $('fontQuery').setAttribute('aria-label',t('fontQuery'))
  $('fontReset').disabled=!localStorage.letterFont
  $('fontHint').textContent=t(!f&&deviceInfo.fonts&&localStorage.letterFont?'fontMissing':f&&!f.cjk?'latinHint':'fontHint')
- const style=$('fontPreview').style
- style.fontFamily=(f?JSON.stringify(f.family)+', ':'')+'"Microsoft YaHei", sans-serif'
- style.fontWeight=/black|heavy/i.test(f?.style)?900:/bold/i.test(f?.style)?700:/light/i.test(f?.style)?300:400
- style.fontStyle=/italic|oblique/i.test(f?.style)?'italic':'normal'
+ Object.assign($('fontPreview').style,faceStyle(f))
+}
+function faceStyle(f){
+ return {
+  fontFamily:(f?JSON.stringify(f.family)+', ':'')+'"Microsoft YaHei", sans-serif',
+  fontWeight:/black|heavy/i.test(f?.style)?900:/bold/i.test(f?.style)?700:/light/i.test(f?.style)?300:400,
+  fontStyle:/italic|oblique/i.test(f?.style)?'italic':'normal'
+ }
 }
 function chooseFont(id){
  localStorage.letterFont=id
  if($('fontMenu').matches(':popover-open'))$('fontMenu').hidePopover()
  previewFont();$('fontButton').focus({preventScroll:true})
 }
-function fontList(){
- const list=$('fontList'),q=$('fontQuery').value.trim().toLowerCase()
- list.replaceChildren()
+function matchingFonts(query){
+ const q=query.trim().toLowerCase()
  const all=(deviceInfo.fonts||[]).filter(f=>(f.zh+' '+f.en+' '+f.family).toLowerCase().includes(q))
  all.sort((a,b)=>Number(b.cjk)-Number(a.cjk)||fontName(a).localeCompare(fontName(b),$('lang').value))
  if(!q)all.unshift(null)
+ return all
+}
+function fontList(){
+ const list=$('fontList'),all=matchingFonts($('fontQuery').value)
+ list.replaceChildren()
  for(const f of all){
   const id=f?.id||'',active=id===(localStorage.letterFont||'')
   const b=add(list,'button',active?'chosen':'',fontName(f))
@@ -676,6 +684,17 @@ $('professional').onclick=()=>openStudio()
 function translationOptions(){
  return {engine:$('provider').value,...apiOptions(),ggufTemplate:$('ggufTemplate').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,model:$('model').value}
 }
+function pageOptions(target,note,handwriting,letterFont){
+ return {...translationOptions(),target,note,handwriting,letterFont,maskMode:$('maskMode').value,
+  repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,
+  ocr:$('ocr').value,method:$('method').value.trim()||'PP-OCRv6'}
+}
+function missingResource(preview,ocr,handwriting,engine){
+ return [...(preview?[]:['lama']),...(ocr==='local'||handwriting?ocrIds():[]),...(!preview&&engine==='local'?[localId()]:[])].find(id=>!installedModel(id))
+}
+function missingProvider(preview,ocr,engine){
+ return !preview&&engine!=='local'&&(!hasKey&&!loopback()||!previewRoute()||!$('model').value.trim())||ocr==='paddle'&&!hasB
+}
 function clear(sync=true){if(sync)send('clear');selected=null;$('attachment').hidden=true;$('thumb').removeAttribute('src');refresh()}
 $('remove').onclick=()=>clear()
 $('fresh').onclick=()=>{clear();$('main').classList.remove('active');$('chat').replaceChildren();$('note').value='';$('chat').scrollTop=0}
@@ -707,9 +726,9 @@ $('go').onclick=()=>{
  let {src,name,count,folder}=selected,engine=$('provider').value,ocr=$('ocr').value
  const preview=$('target').value==='mask',handwriting=$('handwriting').checked
  if(!preview&&engine==='local'&&localId()==='custom'){options('api',t('missingFile'));return}
- const missing=[...(preview?[]:['lama']),...(ocr==='local'||handwriting?ocrIds():[]),...(!preview&&engine==='local'?[localId()]:[])].find(id=>!installedModel(id))
+ const missing=missingResource(preview,ocr,handwriting,engine)
  if(missing){if(ocrIds().includes(missing)||missing==='lama')manageOCR();else options('offlinePanel');$('devices').textContent=t('needs')+' · '+(resources.find(a=>a.id===missing)?.name||missing);return}
- if(!preview&&engine!=='local'&&(!hasKey&&!loopback()||!previewRoute()||!$('model').value.trim())||ocr==='paddle'&&!hasB){options('api',t('missing'));return}
+ if(missingProvider(preview,ocr,engine)){options('api',t('missing'));return}
  if(preview){
   start(name+' · '+count+' · '+t('maskPreview'),src);clear(false)
   send('run',{keepProject:$('keepProject').checked,engine:'local',ocr,method:$('method').value.trim()||'PP-OCRv6',handwriting,det:$('det').value,rec:$('rec').value,maskMode:$('maskMode').value,target:'mask'})
@@ -718,7 +737,7 @@ $('go').onclick=()=>{
  let note=$('note').value.trim(),target=$('target').value
  let request=name+' · '+(folder||count>1?count+t('n')+' · ':'')+$('target').selectedOptions[0].textContent+(note?' · '+note:'')
  start(request,src);clear(false);$('note').value=''
- send('run',{...translationOptions(),keepProject:$('keepProject').checked,handwriting,letterFont:localStorage.letterFont||'',maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,ocr,method:$('method').value.trim()||'PP-OCRv6',note,target})
+ send('run',{...pageOptions(target,note,handwriting,localStorage.letterFont||''),keepProject:$('keepProject').checked})
 }
 $('note').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('go').click()}}
 window.ondragover=e=>{e.preventDefault();if(!busy&&!$('settings').open)document.body.classList.add('drag')}
