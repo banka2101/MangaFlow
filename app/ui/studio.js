@@ -48,6 +48,8 @@ window.studio=(()=>{
   button(top,'close',tr('返回','Back'),close,'back')
   add(top,'b','',tr('专业模式','Studio'))
   add(top,'span','grow').id='s-name'
+  const help=button(top,'help',t('help'),()=>openGuide('studio'),'help')
+  help.setAttribute('aria-haspopup','dialog');help.setAttribute('aria-keyshortcuts','F1')
   button(top,'open',tr('打开','Open'),()=>load(''),'folder')
   button(top,'prepare',tr('一键预处理','Auto-translate'),prepare,'spark').title=tr('从原图识别、翻译、生成蒙版、修复并嵌字','Read, translate, mask, repair and letter the original page')
   button(top,'save',tr('保存工程','Save project'),save)

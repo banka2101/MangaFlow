@@ -484,7 +484,8 @@ function library(){
  }
 }
 function editField(el){return el?.matches('textarea,input[type=text],input[type=password],input[type=url],input:not([type])')&&!el.disabled}
-function pasteFiles(){if(!busy&&!$('settings').open&&!$('main').inert)send('paste')}
+function canAddFiles(){return !busy&&!$('settings').open&&!$('guide')?.open&&!$('main').inert}
+function pasteFiles(){if(canAddFiles())send('paste')}
 document.addEventListener('paste',e=>{
  if(!editField(e.target)||e.target===$('note')&&(e.clipboardData.files.length||!e.clipboardData.getData('text/plain'))){e.preventDefault();pasteFiles()}
 })
@@ -516,7 +517,7 @@ document.addEventListener('contextmenu',e=>{
  }else if(window.getSelection().toString()){
   const value=window.getSelection().toString();entry('copy','Ctrl+C',()=>send('copyText',{value}))
  }
- if(!busy&&!$('settings').open&&!$('main').inert){
+ if(canAddFiles()){
   entry('pasteFiles',field===$('note')?'':'Ctrl+V',pasteFiles)
   entry('image','',()=>send('pick'));entry('folder','',()=>send('folder'))
  }
@@ -528,7 +529,7 @@ document.addEventListener('contextmenu',e=>{
 
 if(localStorage.ocr==='baidu')localStorage.ocr='local'
 Object.assign(words,{
- studio:['专业模式','Studio'],editPage:['编辑结果','Edit result'],retain:['保留可编辑工程','Keep editable projects'],
+ help:['功能提示','Help'],studio:['专业模式','Studio'],editPage:['编辑结果','Edit result'],retain:['保留可编辑工程','Keep editable projects'],
  retainHint:['额外将原图、底图和文字存入 data/projects。可从结果进入专业模式改字，分享时只发 PNG。','Saves original, clean page and text in data/projects. Open results in Studio. Share only the PNG.'],
  projectFailed:['部分工程保存失败，仍可编辑平面图','Some projects could not be saved. PNG editing is available.'],
  handwriting:['手写漫画增强','Handwriting enhancement'],
@@ -539,6 +540,7 @@ Object.assign(words,{
  maskNote:['红色标出预计擦除的笔画。跳过翻译和修复。','Red marks potential erasures. Translation and repair are skipped.']
 })
 const fields=['lang','theme','provider','ocr','target','det','rec','repairDevice','maskMode']
+icons.help='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14M12 17h.01'
 icons.studio='M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M15 3v18M15 10h6M6 15l5-6 1 1-5 6H6Z'
 $('keepProject').checked=localStorage.keepProject==='true'
 $('keepProject').onchange=()=>localStorage.keepProject=$('keepProject').checked
@@ -740,9 +742,9 @@ $('go').onclick=()=>{
  send('run',{...pageOptions(target,note,handwriting,localStorage.letterFont||''),keepProject:$('keepProject').checked})
 }
 $('note').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('go').click()}}
-window.ondragover=e=>{e.preventDefault();if(!busy&&!$('settings').open)document.body.classList.add('drag')}
+window.ondragover=e=>{e.preventDefault();if(canAddFiles())document.body.classList.add('drag')}
 window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag')}
-window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');if(!busy&&!$('settings').open&&e.dataTransfer.files.length){const files=Array.from(e.dataTransfer.files);for(let i=0;i<files.length;i+=30)bridge.postMessageWithAdditionalObjects({action:'drop'},files.slice(i,i+30))}}
+window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');if(canAddFiles()&&e.dataTransfer.files.length){const files=Array.from(e.dataTransfer.files);for(let i=0;i<files.length;i+=30)bridge.postMessageWithAdditionalObjects({action:'drop'},files.slice(i,i+30))}}
 bridge.addEventListener('message',({data:d})=>{
  if(window.studio?.receive(d))return
  switch(d.kind){
