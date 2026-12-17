@@ -3,7 +3,7 @@
 <body>
 <div id="wallpaper"></div>
 <header><div class="brand"><svg viewBox="0 0 44 44" width="38"><rect width="44" height="44" rx="15" fill="var(--p)"/><path fill="var(--on)" d="M7 12l13 4v20L7 32zm16 4 13-4v20l-13 4z"/><path d="M33 1q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10" fill="#ffda82"/></svg>MangaFlow</div>
-<div class="grow"></div><button id="fresh" data-icon="plus" data-t="newChat"></button><button id="options" data-icon="settings" data-title="settings"></button></header>
+<div class="grow"></div><button id="professional" data-icon="studio" data-t="studio"></button><button id="fresh" data-icon="plus" data-t="newChat"></button><button id="options" data-icon="settings" data-title="settings"></button></header>
 <main id="main">
 <section id="chat" aria-live="polite"></section>
 <section id="compose"><div id="attachment" hidden><img id="thumb"><div class="grow"><strong id="filename"></strong><small id="filecount"></small></div><button id="inspect" data-t="inspect"></button><button id="remove" data-icon="x" data-title="remove"></button></div>
@@ -60,6 +60,8 @@
 <label>OCR<select id="ocr"><option value="local" data-t="localOCR"></option><option value="paddle" data-t="baiduOCR"></option></select></label>
 <label><span data-t="handwriting"></span><input id="handwriting" type="checkbox" aria-describedby="boostHelp"></label>
 <p id="boostHelp"></p>
+<label><span data-t="retain"></span><input id="keepProject" type="checkbox"></label>
+<p data-t="retainHint"></p>
 <div id="ocrParts"><label><span data-t="detector"></span><select id="det"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="tiny">v6 Tiny · Lite</option><option value="v5">v5 Mobile</option></select></label>
 <label><span data-t="reader"></span><select id="rec"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="v5">v5 Mobile</option></select></label>
 <div class="row"><p id="ocrInfo" class="grow"></p><button id="manageOCR" data-t="manage"></button></div></div>

@@ -106,6 +106,7 @@ def refine(img, boxes, recognizer, prob):
         for margin in (round(.15*width),-round(.12*width)):
             crop=(max(0,x+margin),y,min(img.shape[1],r-margin),s)
             mapping[crop]=box
+    if not mapping:return
     for crop,text,score in read(img,list(mapping),recognizer):
         yield mapping[crop],text,score
 

@@ -22,6 +22,18 @@ def translate(groups,o):
             raise ValueError('疑似返回英文，请检查模型或自定义接口的合并指令选项 · Unexpected English output')
     return values
 def run(o):
+    if o['action']=='studio':
+        try:
+            if o['cmd']=='translate':
+                result=translate([{'text':o['text']}],o)
+                emit('studio',translation=result[0])
+            else:
+                from studio import handle
+                emit('studio',**handle(o))
+        except Exception as ex:
+            msg=str(ex)[:180] if type(ex) is ValueError and o['cmd']!='translate' else '操作失败，请检查文件、模型或接口设置 · Check file, models or provider'
+            emit('studio',error=msg)
+        return
     if o['action'] in ('listModels','probe'):
         try:
             result=diagnostic(o)
@@ -47,7 +59,14 @@ def run(o):
     paths=list(map(Path,o['files']))
     out=Path('output')/(time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:5])
     out.mkdir(parents=True)
-    failures=[];done=[]
+    failures=[];done=[];project_errors=[]
+    def retain(filename,arr,clean,mask,groups,values):
+        if o.get('keepProject'):
+            try:
+                from studio import retain_project
+                retain_project(filename,arr,clean,mask,groups,values,o['target'])
+            except Exception:
+                project_errors.append(filename.name)
     total=len(paths)
     # Don't keep the DirectML session in VRAM while loading a GGUF per page.
     # Keep only text/coordinates in memory and reopen each unchanged source.
@@ -105,6 +124,7 @@ def run(o):
         if preview:
             from PIL import Image
             filename=out/('%04d_'%(index+1)+path.stem[:90]+'_mask.png')
+            retain(filename,arr,None,prepared[0],groups,None)
             arr[prepared[0]>0]=(238,25,67)
             Image.fromarray(arr).save(filename)
             done.append(str(filename.resolve()))
@@ -124,6 +144,7 @@ def run(o):
         stage('layout')
         filename=out/('%04d_'%(index+1)+path.stem[:90]+'.png')
         render(clean,groups,values,o.get('target')).save(filename)
+        retain(filename,arr,clean,None,groups,values)
         done.append(str(filename.resolve()))
     def fail(e):
         msg=str(e)[:220]
@@ -147,7 +168,7 @@ def run(o):
         fraction=(index+1)/total
         emit('count',current=index+1,total=total,errors=len(failures),progress=.75+.25*fraction if split else fraction)
     if failures:(out/'errors.txt').write_text('\n'.join(failures),encoding='utf8')
-    emit('done',folder=str(out.resolve()),image=done[0] if len(paths)==1 and done else '',success=len(done),total=len(paths),error=failures[0] if failures else '')
+    emit('done',folder=str(out.resolve()),image=done[0] if len(paths)==1 and done else '',success=len(done),total=len(paths),error=failures[0] if failures else '',projectErrors=len(project_errors))
 if __name__=='__main__':
     try:
         if '--inventory' in sys.argv:emit('inventory',**offline.inspect())

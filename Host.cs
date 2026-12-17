@@ -242,6 +242,30 @@ class Host : Form {
                 if(url.StartsWith("https://www.modelscope.cn/models/")||url.StartsWith("https://github.com/ggml-org/llama.cpp/"))Process.Start(new ProcessStartInfo(url){UseShellExecute=true});return;
             }
             if(action=="models"){Process.Start(new ProcessStartInfo(Full("models")){UseShellExecute=true});return;}
+            if(action=="studio"){
+                try{
+                    if(worker!=null)throw new InvalidOperationException("Busy");
+                    string cmd=(string)q["cmd"];
+                    if(cmd=="open"){
+                        string path=Full((string)q["path"]);
+                        bool result=path.StartsWith(Full("output")+"\\",StringComparison.OrdinalIgnoreCase);
+                        if(!result||!Valid(path)||!File.Exists(path)){
+                            using(var dlg=new OpenFileDialog{Filter="MangaFlow|*.mflow;*.png;*.jpg;*.jpeg;*.webp;*.bmp|Project|*.mflow",RestoreDirectory=true}){
+                                if(result&&Directory.Exists(path))dlg.InitialDirectory=path;
+                                if(dlg.ShowDialog(this)!=DialogResult.OK){Send(new{kind="studio",cancel=true});return;}
+                                path=dlg.FileName;
+                            }
+                        }
+                        q["path"]=path;
+                    }
+                    if(cmd=="translate"){
+                        string engine=(string)q["engine"];
+                        q["key"]=engine=="local"?"":Secret(engine,(string)q["endpoint"]);
+                    }
+                    await Run(js.Serialize(q));
+                }catch(Exception){Send(new{kind="studio",error="操作未完成 · Studio unavailable"});}
+                return;
+            }
             if(worker!=null)return;
             if(action=="drop")await SelectFiles(e.AdditionalObjects.OfType<CoreWebView2File>().Select(x=>x.Path).ToArray());
             if(action=="pick"||action=="wall"){
@@ -286,7 +310,7 @@ class Host : Form {
                 var obj=js.Deserialize<Dictionary<string,object>>(row);
                 var kind=(string)obj["kind"];
                 if(kind=="done")obj["src"]=Preview((string)obj["image"],1500);
-                if(kind=="done"||kind=="error"||kind=="installed"){complete=true;worker=null;}
+                if(kind=="done"||kind=="error"||kind=="installed"||kind=="studio"){complete=true;worker=null;}
                 Send(obj);
                 if(complete)break;
             }

@@ -476,7 +476,7 @@ function library(){
  }
 }
 function editField(el){return el?.matches('textarea,input[type=text],input[type=password],input[type=url],input:not([type])')&&!el.disabled}
-function pasteFiles(){if(!busy&&!$('settings').open)send('paste')}
+function pasteFiles(){if(!busy&&!$('settings').open&&!$('main').inert)send('paste')}
 document.addEventListener('paste',e=>{
  if(!editField(e.target)||e.target===$('note')&&(e.clipboardData.files.length||!e.clipboardData.getData('text/plain'))){e.preventDefault();pasteFiles()}
 })
@@ -508,7 +508,7 @@ document.addEventListener('contextmenu',e=>{
  }else if(window.getSelection().toString()){
   const value=window.getSelection().toString();entry('copy','Ctrl+C',()=>send('copyText',{value}))
  }
- if(!busy&&!$('settings').open){
+ if(!busy&&!$('settings').open&&!$('main').inert){
   entry('pasteFiles',field===$('note')?'':'Ctrl+V',pasteFiles)
   entry('image','',()=>send('pick'));entry('folder','',()=>send('folder'))
  }
@@ -520,6 +520,9 @@ document.addEventListener('contextmenu',e=>{
 
 if(localStorage.ocr==='baidu')localStorage.ocr='local'
 Object.assign(words,{
+ studio:['专业模式','Studio'],editPage:['编辑结果','Edit result'],retain:['保留可编辑工程','Keep editable projects'],
+ retainHint:['额外将原图、底图和文字存入 data/projects。可从结果进入专业模式改字，分享时只发 PNG。','Saves original, clean page and text in data/projects. Open results in Studio. Share only the PNG.'],
+ projectFailed:['部分工程保存失败，仍可编辑平面图','Some projects could not be saved. PNG editing is available.'],
  handwriting:['手写漫画增强','Handwriting enhancement'],
  boost:['正在多尺度识别','Reading at multiple scales'],
  boostLocal:['放大小字并复读竖排，耗时更长。可在目标语言中选「仅看蒙版」检查红色区域。','Rechecks small and vertical text at extra cost in time. Choose Mask preview in the language menu to inspect coverage.'],
@@ -528,6 +531,9 @@ Object.assign(words,{
  maskNote:['红色标出预计擦除的笔画。跳过翻译和修复。','Red marks potential erasures. Translation and repair are skipped.']
 })
 const fields=['lang','theme','provider','ocr','target','det','rec','repairDevice','maskMode']
+icons.studio='M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M15 3v18M15 10h6M6 15l5-6 1 1-5 6H6Z'
+$('keepProject').checked=localStorage.keepProject==='true'
+$('keepProject').onchange=()=>localStorage.keepProject=$('keepProject').checked
 $('handwriting').checked=localStorage.handwriting==='true'
 $('handwriting').onchange=()=>{localStorage.handwriting=$('handwriting').checked;refresh()}
 $('monet').checked=localStorage.monet!=='false'
@@ -626,7 +632,7 @@ function refresh(){
  if(selected)$('filecount').textContent=(selected.count===1&&$('lang').value==='en'?'1 image':selected.count+t('n'))+' · '+t('moreHint')
  label($('go'),'',busy?'stop':'arrow');$('go').title=t(busy?'stop':'send')
  $('go').setAttribute('aria-label',$('go').title)
- for(let id of ['pick','folder','fresh','remove','target','note'])$(id).disabled=busy
+ for(let id of ['pick','folder','fresh','remove','target','note','professional'])$(id).disabled=busy
  $('go').disabled=scans>0&&!busy
  previewFont();menus.forEach(sync=>sync())
 }
@@ -655,6 +661,21 @@ $('options').onclick=$('engine').onclick=()=>options()
 $('save').onclick=$('close').onclick=saveSettings
 for(let id of ['pick','folder','models','wall'])$(id).onclick=()=>send(id)
 $('outputs').onclick=()=>send('open',{path:'output'})
+let studioLoading=false
+function openStudio(path=''){
+ if(busy||studioLoading)return
+ if(window.studio)return window.studio.open(path)
+ studioLoading=true
+ const css=add(document.head,'link'),script=add(document.head,'script')
+ css.rel='stylesheet';css.href='studio.css'
+ script.onload=()=>{studioLoading=false;window.studio.open(path)}
+ script.onerror=()=>{studioLoading=false;toast(t('fail'))}
+ script.src='studio.js'
+}
+$('professional').onclick=()=>openStudio()
+function translationOptions(){
+ return {engine:$('provider').value,...apiOptions(),ggufTemplate:$('ggufTemplate').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,model:$('model').value}
+}
 function clear(sync=true){if(sync)send('clear');selected=null;$('attachment').hidden=true;$('thumb').removeAttribute('src');refresh()}
 $('remove').onclick=()=>clear()
 $('fresh').onclick=()=>{clear();$('main').classList.remove('active');$('chat').replaceChildren();$('note').value='';$('chat').scrollTop=0}
@@ -691,19 +712,20 @@ $('go').onclick=()=>{
  if(!preview&&engine!=='local'&&(!hasKey&&!loopback()||!previewRoute()||!$('model').value.trim())||ocr==='paddle'&&!hasB){options('api',t('missing'));return}
  if(preview){
   start(name+' · '+count+' · '+t('maskPreview'),src);clear(false)
-  send('run',{engine:'local',ocr,method:$('method').value.trim()||'PP-OCRv6',handwriting,det:$('det').value,rec:$('rec').value,maskMode:$('maskMode').value,target:'mask'})
+  send('run',{keepProject:$('keepProject').checked,engine:'local',ocr,method:$('method').value.trim()||'PP-OCRv6',handwriting,det:$('det').value,rec:$('rec').value,maskMode:$('maskMode').value,target:'mask'})
   return
  }
  let note=$('note').value.trim(),target=$('target').value
  let request=name+' · '+(folder||count>1?count+t('n')+' · ':'')+$('target').selectedOptions[0].textContent+(note?' · '+note:'')
  start(request,src);clear(false);$('note').value=''
- send('run',{engine,handwriting,...apiOptions(),letterFont:localStorage.letterFont||'',ggufTemplate:$('ggufTemplate').value,maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,ocr,method:$('method').value.trim()||'PP-OCRv6',model:$('model').value,note,target})
+ send('run',{...translationOptions(),keepProject:$('keepProject').checked,handwriting,letterFont:localStorage.letterFont||'',maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,ocr,method:$('method').value.trim()||'PP-OCRv6',note,target})
 }
 $('note').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('go').click()}}
 window.ondragover=e=>{e.preventDefault();if(!busy&&!$('settings').open)document.body.classList.add('drag')}
 window.ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag')}
 window.ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');if(!busy&&!$('settings').open&&e.dataTransfer.files.length){const files=Array.from(e.dataTransfer.files);for(let i=0;i<files.length;i+=30)bridge.postMessageWithAdditionalObjects({action:'drop'},files.slice(i,i+30))}}
 bridge.addEventListener('message',({data:d})=>{
+ if(window.studio?.receive(d))return
  switch(d.kind){
  case 'diagnostic':handleDiagnostic(d);break
  case 'update':
@@ -750,6 +772,8 @@ bridge.addEventListener('message',({data:d})=>{
   finish(t('ready')+' · '+d.success+'/'+d.total+(d.error?' · '+t('fail')+' '+(d.total-d.success):''))
   if(d.src){job.img.src=d.src;job.art.hidden=false;job.img.decode().catch(()=>{}).then(((a)=>()=>a.classList.add('reveal'))(job.art));job.art.onclick=()=>send('open',{path:d.image})}else job.art.hidden=true
   if(d.error)add(job.box,'p','',d.error)
+  if(d.projectErrors)add(job.box,'p','',t('projectFailed'))
+  if(d.success){const edit=add(job.box,'button','');label(edit,t('editPage'),'studio');edit.onclick=()=>openStudio(d.image||d.folder)}
   let btn=add(job.box,'button','');label(btn,t('open'),'folder');btn.onclick=()=>send('open',{path:d.folder});add(job.box,'p','',d.folder);bottom();break
  case 'cancel':send('inventory');finish(t('cancel'));break
  case 'error':if(downloading)send('inventory');if(busy)finish(t('fail')+' · '+d.message);else toast(d.message)

@@ -96,7 +96,7 @@ def draw_mixed(im,box,text,ink,stroke):
             patch.alpha_composite(tile,(round(X-tile.width/2),round(Y+(advance-tile.height)/2)))
             Y+=advance
     if patch.size!=(r-x,s-y):patch=patch.resize((r-x,s-y),Image.Resampling.LANCZOS)
-    im.paste(patch,(x,y),patch)
+    im.paste(patch,(x,y),None if im.mode=='RGBA' else patch)
 
 def english_block(text,width,height):
     """Fit upright, word-wrapped rows measured with the selected font and fallbacks."""
@@ -172,10 +172,10 @@ def draw_english(im,box,text,ink,stroke):
             draw.text(((w-line_width)//2-left+offset,baseline),part,font=face,
                       fill=ink,anchor='ls',stroke_width=sw,stroke_fill=stroke)
     if patch.size!=(width,height):patch=patch.resize((width,height),Image.Resampling.LANCZOS)
-    im.paste(patch,(x,y),patch)
+    im.paste(patch,(x,y),None if im.mode=='RGBA' else patch)
 
-def render(clean,groups,translations,target=None):
-    im=clean.copy()
+def render(clean,groups,translations,target=None,transparent=False):
+    im=Image.new('RGBA',clean.size) if transparent else clean.copy()
     draw=ImageDraw.Draw(im)
     for g,text in zip(groups,translations):
         x,y,r,s=g['box']; vertical=g['vertical']
