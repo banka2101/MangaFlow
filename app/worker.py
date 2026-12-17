@@ -33,7 +33,9 @@ def run(o):
         offline.manage(o,emit);emit('installed',**offline.inspect());return
     import restoration,lettering
     if not lettering.select(o.get('letterFont')):emit('fontFallback')
-    mode=o.get('repairDevice','auto')
+    preview=o.get('target')=='mask'
+    boost=o.get('handwriting',False)
+    mode='cpu' if preview else o.get('repairDevice','auto')
     gpu=restoration.device(mode)
     if gpu:
         sys.path.insert(0,str(Path('dml').resolve()))
@@ -49,13 +51,13 @@ def run(o):
     total=len(paths)
     # Don't keep the DirectML session in VRAM while loading a GGUF per page.
     # Keep only text/coordinates in memory and reopen each unchanged source.
-    split=total>1 and gpu and o.get('engine')=='local' and o.get('backend')!='cpu'
+    split=not preview and total>1 and gpu and o.get('engine')=='local' and o.get('backend')!='cpu'
     pending={}
     def stamp(path):
         stat=path.stat()
         return stat.st_size,stat.st_mtime_ns
     def stage(code):
-        offset={'ocr':.06,'translate':.32,'erase':.55,'layout':.92}[code]
+        offset={'ocr':.06,'boost':.16,'translate':.32,'erase':.55,'layout':.92,'maskPreview':.88}[code]
         if split:
             progress=(.75+.25*(index+(offset-.55)/.45)/total if code in ('erase','layout')
                       else .75*(index+offset/.55)/total)
@@ -64,28 +66,49 @@ def run(o):
     def translate_page(path):
         stage('ocr')
         im=open_image(path);arr=np.array(im)
+        boxes=None
+        det,rec=o.get('det','small'),o.get('rec','small')
         if o['ocr']=='paddle':
             lines=recognize(im,o['paddle'],o['method'])
         elif o['ocr']=='local':
-            lines=read(arr,detect(arr,o.get('det','small')),o.get('rec','small'))
+            boxes=detect(arr,det)
+            lines=read(arr,boxes,rec)
         else:raise ValueError('Unknown OCR provider')
-        groups=group(lines)
+        score=None
+        if boost:
+            from handwriting import enhance
+            stage('boost')
+            score=mask_score(arr)
+            groups=group(enhance(arr,lines,det,rec,score,boxes),prefiltered=True)
+        else:
+            groups=group(lines)
         if not groups:raise ValueError('No text detected')
+        if preview:return arr,groups,None,score
         stage('translate')
-        return arr,groups,translate(groups,o)
+        # Do not retain a full-resolution segmentation map per page in split batches.
+        return arr,groups,translate(groups,o),None if split else score
     import masking
     enhanced=o.get('maskMode','auto')!='basic' and offline.available('ctd')
-    def finish_page(arr,groups,values):
-        nonlocal gpu,enhanced
-        stage('erase')
-        score=None
+    def mask_score(arr):
+        nonlocal enhanced
         if enhanced:
-            try:score=masking.glyphs(arr)
+            try:return masking.glyphs(arr)
             except Exception:
                 emit('maskFallback')
                 enhanced=False
+    def finish_page(arr,groups,values,score):
+        nonlocal gpu
+        stage('maskPreview' if preview else 'erase')
+        if score is None:score=mask_score(arr)
         prepared=masking.build(arr,groups,score)
         del score
+        if preview:
+            from PIL import Image
+            filename=out/('%04d_'%(index+1)+path.stem[:90]+'_mask.png')
+            arr[prepared[0]>0]=(238,25,67)
+            Image.fromarray(arr).save(filename)
+            done.append(str(filename.resolve()))
+            return
         def repair_status():
             emit('repairing',name='DirectML · '+gpu['name'] if gpu else 'CPU',
                  fallback=not gpu and mode!='cpu' and (mode!='auto' or bool(restoration.adapters())),
@@ -100,7 +123,7 @@ def run(o):
         if not gpu:clean=erase(arr,groups,prepared=prepared)
         stage('layout')
         filename=out/('%04d_'%(index+1)+path.stem[:90]+'.png')
-        render(clean,groups,values).save(filename)
+        render(clean,groups,values,o.get('target')).save(filename)
         done.append(str(filename.resolve()))
     def fail(e):
         msg=str(e)[:220]
@@ -117,9 +140,9 @@ def run(o):
         try:
             if not split:finish_page(*translate_page(path))
             elif index in pending:
-                source,groups,values=pending.pop(index)
+                source,groups,values,_=pending.pop(index)
                 if source!=stamp(path):raise ValueError('原图已更改 · Source changed during translation')
-                finish_page(np.array(open_image(path)),groups,values)
+                finish_page(np.array(open_image(path)),groups,values,None)
         except Exception as e:fail(e)
         fraction=(index+1)/total
         emit('count',current=index+1,total=total,errors=len(failures),progress=.75+.25*fraction if split else fraction)

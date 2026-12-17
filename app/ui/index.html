@@ -8,7 +8,7 @@
 <section id="chat" aria-live="polite"></section>
 <section id="compose"><div id="attachment" hidden><img id="thumb"><div class="grow"><strong id="filename"></strong><small id="filecount"></small></div><button id="inspect" data-t="inspect"></button><button id="remove" data-icon="x" data-title="remove"></button></div>
 <textarea rows="1" id="note" maxlength="500"></textarea>
-<div class="row"><button id="pick" data-icon="image" data-t="image"></button><button id="folder" data-icon="folder" data-t="folder"></button><div class="grow"></div><select id="target" aria-label="Translation language"><option value="Simplified Chinese">简体中文</option><option value="Traditional Chinese">繁體中文</option><option value="English">English</option></select><button id="go" class="primary" data-icon="arrow" data-title="send"></button></div></section>
+<div class="row"><button id="pick" data-icon="image" data-t="image"></button><button id="folder" data-icon="folder" data-t="folder"></button><div class="grow"></div><select id="target" aria-label="Translation language"><option value="Simplified Chinese">简体中文</option><option value="Traditional Chinese">繁體中文</option><option value="English">English</option><option value="mask" data-t="maskPreview"></option></select><button id="go" class="primary" data-icon="arrow" data-title="send"></button></div></section>
 <div id="foot"><button id="engine" data-icon="spark"></button><button id="outputs" data-icon="folder" data-t="outputs"></button></div>
 </main>
 <div id="dropzone" data-t="drop"></div><div id="toast" role="alert"></div>
@@ -58,6 +58,8 @@
 <p data-t="urlHelp"></p></details>
 </div><details id="instructions"><summary data-t="instructions"></summary><p id="scope"></p><textarea id="instruction" rows="4" maxlength="30000" aria-describedby="instructionCount"></textarea><output class="counter" id="instructionCount" for="instruction"></output></details><div class="row" id="ocrHead"><h3 data-t="recognition" class="grow"></h3><button id="getKey" data-t="getKey"></button></div>
 <label>OCR<select id="ocr"><option value="local" data-t="localOCR"></option><option value="paddle" data-t="baiduOCR"></option></select></label>
+<label><span data-t="handwriting"></span><input id="handwriting" type="checkbox" aria-describedby="boostHelp"></label>
+<p id="boostHelp"></p>
 <div id="ocrParts"><label><span data-t="detector"></span><select id="det"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="tiny">v6 Tiny · Lite</option><option value="v5">v5 Mobile</option></select></label>
 <label><span data-t="reader"></span><select id="rec"><option value="small">v6 Small</option><option value="medium">v6 Medium</option><option value="v5">v5 Mobile</option></select></label>
 <div class="row"><p id="ocrInfo" class="grow"></p><button id="manageOCR" data-t="manage"></button></div></div>

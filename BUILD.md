@@ -23,7 +23,7 @@ Copy-Item assets\icon.ico build\icon.ico
 
 ```powershell
 Push-Location app
-foreach ($case in 'test_api','test_providers','test_repair','test_updates','test_custom') {
+foreach ($case in 'test_api','test_providers','test_repair','test_updates','test_custom','test_handwriting') {
     .\runtime\python.exe -B -X utf8 "..\$case.py"
 }
 Pop-Location

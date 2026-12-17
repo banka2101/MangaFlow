@@ -1,10 +1,10 @@
 from vision import *
 
-def group(lines):
+def group(lines,*,prefiltered=False):
     groups=[]
     for b,t,c in sorted(lines,key=lambda a:-(a[2]+(.08 if len(a[1])>1 else 0))):
         x,y,r,s=b
-        if c<.65 or (len(t)==1 and c<.94): continue
+        if not prefiltered and (c<.65 or (len(t)==1 and c<.94)): continue
         if any(max(0,min(r,B[2])-max(x,B[0]))*max(0,min(s,B[3])-max(y,B[1]))>.52*(r-x)*(s-y) for g in groups for B,_ in g):continue
         groups.append([(b,t)])
     def nearby(a,b):
@@ -98,7 +98,83 @@ def draw_mixed(im,box,text,ink,stroke):
     if patch.size!=(r-x,s-y):patch=patch.resize((r-x,s-y),Image.Resampling.LANCZOS)
     im.paste(patch,(x,y),patch)
 
-def render(clean,groups,translations):
+def english_block(text,width,height):
+    """Fit upright, word-wrapped rows measured with the selected font and fallbacks."""
+    words=text.split()
+    def measure(size,split):
+        sw=max(1,size//20)
+        @lru_cache(None)
+        def shape(line):
+            left=right=top=bottom=advance=0
+            pieces=[]
+            for part,face in runs(line,size):
+                a,b,c,d=face.getbbox(part,anchor='ls',stroke_width=sw)
+                left=min(left,a+advance);right=max(right,c+advance)
+                top=min(top,b);bottom=max(bottom,d)
+                pieces.append((advance,part,face))
+                advance+=face.getlength(part)
+            return math.ceil(right-left),left,top,bottom,pieces
+        lines=[]
+        line=''
+        for word in words:
+            possible=(line+' '+word).strip()
+            if shape(possible)[0]<=width:
+                line=possible
+                continue
+            if line:lines.append(line)
+            while shape(word)[0]>width:
+                if not split or len(word)==1:return None
+                end=1
+                while end<len(word) and shape(word[:end+1])[0]<=width:end+=1
+                if shape(word[:end])[0]>width:return None
+                lines.append(word[:end]);word=word[end:]
+                if len(lines)*size>height*2:return None
+            line=word
+        if line:lines.append(line)
+        rows=[shape(line) for line in lines]
+        top=min(row[2] for row in rows)
+        bottom=max(row[3] for row in rows)
+        step=max(round(size*1.15),bottom-top+1)
+        h=bottom-top+(len(rows)-1)*step
+        if h<=height:return rows,sw,top,step,h
+    # Keep words intact unless it would force tiny lettering in a narrow column.
+    best=None
+    for split in (False,True):
+        lo,hi=6,min(height+2,120)
+        while lo<=hi:
+            size=(lo+hi)//2
+            choice=measure(size,split)
+            if choice:
+                best=choice
+                lo=size+1
+            else:hi=size-1
+        if best and (hi>=10 or split):return best
+    return best
+
+def draw_english(im,box,text,ink,stroke):
+    x,y,r,s=box
+    margin=max(0,min(5,round(min(r-x,s-y)*.04)))
+    x+=margin;y+=margin;r-=margin;s-=margin
+    width,height=r-x,s-y
+    # For exceptionally long answers, scale a complete layout instead of clipping.
+    w,h=width,height
+    block=english_block(text,w,h)
+    while not block:
+        w*=2;h*=2
+        if w*h>16000000:raise ValueError('English text does not fit region')
+        block=english_block(text,w,h)
+    rows,sw,top,step,used=block
+    patch=Image.new('RGBA',(w,h))
+    draw=ImageDraw.Draw(patch)
+    for index,(line_width,left,_,_,pieces) in enumerate(rows):
+        baseline=(h-used)//2-top+index*step
+        for offset,part,face in pieces:
+            draw.text(((w-line_width)//2-left+offset,baseline),part,font=face,
+                      fill=ink,anchor='ls',stroke_width=sw,stroke_fill=stroke)
+    if patch.size!=(width,height):patch=patch.resize((width,height),Image.Resampling.LANCZOS)
+    im.paste(patch,(x,y),patch)
+
+def render(clean,groups,translations,target=None):
     im=clean.copy()
     draw=ImageDraw.Draw(im)
     for g,text in zip(groups,translations):
@@ -107,7 +183,9 @@ def render(clean,groups,translations):
         stroke=(255,255,255) if ink[0]<100 else (20,18,24)
         text=text.strip().replace('\n',' ')
         if not text: continue
-        if (vertical or (s-y)>1.65*(r-x)) and re.search('[A-Za-z]|[0-9]{2}',text):
+        if target=='English':
+            draw_english(im,g['box'],text,ink,stroke)
+        elif (vertical or (s-y)>1.65*(r-x)) and re.search('[A-Za-z]|[0-9]{2}',text):
             draw_mixed(im,g['box'],text,ink,stroke)
         elif vertical:
             text=text.translate(str.maketrans('，。！？…—','︐︒！？︙︱'))

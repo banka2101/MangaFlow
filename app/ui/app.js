@@ -187,7 +187,7 @@ function options(page='api',warning=''){
 }
 function saveSettings(){
  if(probing)resetAPI()
- if(current!=='local'&&(!previewRoute()||!$('model').value.trim())){options('api',t('routeError'));return}
+ if($('target').value!=='mask'&&current!=='local'&&(!previewRoute()||!$('model').value.trim())){options('api',t('routeError'));return}
  storeProfile();vault(true,'remember')
  localStorage.paddleMethod=$('method').value.trim()||'PP-OCRv6';$('method').value=localStorage.paddleMethod
  localStorage.customPrompt=$('system').value.trim();$('settings').close()
@@ -519,7 +519,17 @@ document.addEventListener('contextmenu',e=>{
 })
 
 if(localStorage.ocr==='baidu')localStorage.ocr='local'
+Object.assign(words,{
+ handwriting:['手写漫画增强','Handwriting enhancement'],
+ boost:['正在多尺度识别','Reading at multiple scales'],
+ boostLocal:['放大小字并复读竖排，耗时更长。可在目标语言中选「仅看蒙版」检查红色区域。','Rechecks small and vertical text at extra cost in time. Choose Mask preview in the language menu to inspect coverage.'],
+ boostCloud:['每页只请求一次云端 OCR，再用下方的本地模型复读。可能出现误识别，请先试「仅看蒙版」。','One cloud OCR call per page, plus local passes using the models below. Check Mask preview for false positives.'],
+ maskPreview:['仅看蒙版','Mask preview'],
+ maskNote:['红色标出预计擦除的笔画。跳过翻译和修复。','Red marks potential erasures. Translation and repair are skipped.']
+})
 const fields=['lang','theme','provider','ocr','target','det','rec','repairDevice','maskMode']
+$('handwriting').checked=localStorage.handwriting==='true'
+$('handwriting').onchange=()=>{localStorage.handwriting=$('handwriting').checked;refresh()}
 $('monet').checked=localStorage.monet!=='false'
 for(const id of fields)if(localStorage[id])$(id).value=localStorage[id]
 loadProfile();vault(true)
@@ -596,14 +606,18 @@ function refresh(){
  document.querySelectorAll('[data-title]').forEach(n=>{label(n,'',n.dataset.icon);n.title=t(n.dataset.title);n.setAttribute('aria-label',n.title)})
  $('note').placeholder=t('placeholder')
  let local=$('provider').value==='local',bd=$('ocr').value==='paddle'
- $('deep').hidden=local;$('bd').hidden=!bd;$('ocrParts').hidden=bd
+ const preview=$('target').value==='mask'
+ $('deep').hidden=local;$('bd').hidden=!bd;$('ocrParts').hidden=bd&&!$('handwriting').checked
+ $('boostHelp').textContent=t(bd?'boostCloud':'boostLocal')
+ $('note').readOnly=preview
+ if(preview)$('note').placeholder=t('maskNote')
  for(const v of [5,6])$('cloud'+v).classList.toggle('chosen',$('method').value==='PP-OCRv'+v)
  const parts=ocrIds().map(id=>resources.find(a=>a.id===id)).filter(Boolean)
  $('ocrInfo').textContent=!parts.length?t('pending'):size(parts.reduce((a,b)=>a+b.size,0))+' · '+(parts.some(p=>!p.installed)?t('missingOCR'):parts.every(p=>p.id.endsWith('small'))?t('balanced'):t('installed'))
- $('privacy').textContent=t('key')+(local?(bd?'':t('private')):t('cloud'))+(bd?t('upload'):'')
+ $('privacy').textContent=t('key')+(preview?t('maskNote'):local?(bd?'':t('private')):t('cloud'))+(bd?t('upload'):'')
  $('localRow').hidden=!local;$('customBox').hidden=!local||localStorage.localId!=='custom';library()
  $('scope').textContent=(local?localName():$('model').value)+' · '+t('instructionHelp')
- label($('engine'),local?localName():$('provider').selectedOptions[0].textContent,'spark')
+ label($('engine'),preview?$('ocr').selectedOptions[0].textContent:local?localName():$('provider').selectedOptions[0].textContent,'spark')
  apiView()
  $('tip').textContent=t(current==='gemini'?'gemTip':current==='ark'?'arkTip':current==='bailian'?'aliTip':'switch')
  $('inspect').hidden=!selected
@@ -618,7 +632,7 @@ function refresh(){
 }
 for(const id of [...fields,'monet'])$(id).onchange=()=>{if(id==='provider'){storeProfile();loadProfile()}
  if(['ocr','det','rec'].includes(id))requestAnimationFrame(()=>$($('ocr').value==='paddle'?'bd':'ocrParts').scrollIntoView({block:'nearest',behavior:'smooth'}))
- localStorage[id]=id==='monet'?$(id).checked:$(id).value;refresh()}
+ if(id!=='target'||$('target').value!=='mask')localStorage[id]=id==='monet'?$(id).checked:$(id).value;refresh()}
 function background(src){
  wall=src
  try{localStorage.wall=src}catch{toast('Wallpaper exceeds local storage limit')}
@@ -670,14 +684,20 @@ $('go').onclick=()=>{
  if(busy){send('stop');return}
  if(!selected){toast(t('noFile'));return}
  let {src,name,count,folder}=selected,engine=$('provider').value,ocr=$('ocr').value
- if(engine==='local'&&localId()==='custom'){options('api',t('missingFile'));return}
- const missing=['lama',...(ocr==='local'?ocrIds():[]),...(engine==='local'?[localId()]:[])].find(id=>!installedModel(id))
+ const preview=$('target').value==='mask',handwriting=$('handwriting').checked
+ if(!preview&&engine==='local'&&localId()==='custom'){options('api',t('missingFile'));return}
+ const missing=[...(preview?[]:['lama']),...(ocr==='local'||handwriting?ocrIds():[]),...(!preview&&engine==='local'?[localId()]:[])].find(id=>!installedModel(id))
  if(missing){if(ocrIds().includes(missing)||missing==='lama')manageOCR();else options('offlinePanel');$('devices').textContent=t('needs')+' · '+(resources.find(a=>a.id===missing)?.name||missing);return}
- if(engine!=='local'&&(!hasKey&&!loopback()||!previewRoute()||!$('model').value.trim())||ocr==='paddle'&&!hasB){options('api',t('missing'));return}
+ if(!preview&&engine!=='local'&&(!hasKey&&!loopback()||!previewRoute()||!$('model').value.trim())||ocr==='paddle'&&!hasB){options('api',t('missing'));return}
+ if(preview){
+  start(name+' · '+count+' · '+t('maskPreview'),src);clear(false)
+  send('run',{engine:'local',ocr,method:$('method').value.trim()||'PP-OCRv6',handwriting,det:$('det').value,rec:$('rec').value,maskMode:$('maskMode').value,target:'mask'})
+  return
+ }
  let note=$('note').value.trim(),target=$('target').value
  let request=name+' · '+(folder||count>1?count+t('n')+' · ':'')+$('target').selectedOptions[0].textContent+(note?' · '+note:'')
  start(request,src);clear(false);$('note').value=''
- send('run',{engine,...apiOptions(),letterFont:localStorage.letterFont||'',ggufTemplate:$('ggufTemplate').value,maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,ocr,method:$('method').value.trim()||'PP-OCRv6',model:$('model').value,note,target})
+ send('run',{engine,handwriting,...apiOptions(),letterFont:localStorage.letterFont||'',ggufTemplate:$('ggufTemplate').value,maskMode:$('maskMode').value,repairDevice:$('repairDevice').value,det:$('det').value,rec:$('rec').value,localId:localId(),backend:$('backend').value,instruction:$('instruction').value,endpoint:endpoint(),system:$('system').value,ocr,method:$('method').value.trim()||'PP-OCRv6',model:$('model').value,note,target})
 }
 $('note').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('go').click()}}
 window.ondragover=e=>{e.preventDefault();if(!busy&&!$('settings').open)document.body.classList.add('drag')}
